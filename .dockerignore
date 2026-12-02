@@ -1,0 +1,8 @@
+node_modules
+*.log
+.env
+data/cache.json
+data/feedback.json
+data/feedback.jsonl
+.git
+.vote_key

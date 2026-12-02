@@ -1,0 +1,2 @@
+{ "name": "rilzat", "version": "1.0.0", "private": true, "description": "ريلزات: فيديوهات وأخبار مفيدة", "main": "server.js",
+  "scripts": { "start": "node server.js", "accounts": "node scripts/import-accounts.js" }, "engines": { "node": ">=18" } }

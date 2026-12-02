@@ -1,0 +1,367 @@
+{
+ "videos": [
+  {
+   "platform": "youtube",
+   "id": "3MwtyVxbA0Y",
+   "domain": "biz",
+   "title": "For the love of God, call your leads within 60 seconds.",
+   "channel": "Alex Hormozi",
+   "channelId": "UCUyDOdBWhC1MCxEjC46d-zw",
+   "published": "2026-12-01",
+   "duration": 44,
+   "short": true,
+   "stats": {
+    "views": 35956,
+    "likes": 1346,
+    "comments": 23,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "طبقها على Vortech: رد على أي طلب عرض سعر في أقل من دقيقة، وقس كم صفقة زادت في شهر.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "CxDRCuH361Y",
+   "domain": "cam",
+   "title": "Ask HIKO: Faster Video Search with Hik-Connect V7.0 Video Q&A",
+   "channel": "Hikvision Corporate Channel",
+   "channelId": "UCAt5uHvm5r71kxgm3SYyoPw",
+   "published": "2026-12-01",
+   "duration": 49,
+   "short": true,
+   "stats": {
+    "views": 278,
+    "likes": 10,
+    "comments": null,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "ميزة جديدة في Hik-Connect: تسقسي التسجيل بدل ما تقلب ساعات. دخلها كنقطة في عرض الزبون إذا تبيع Hikvision.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "qbCi2LQoFa0",
+   "domain": "cam",
+   "title": "Dahua WITHS P3X/5X/8X Camera Feature Highlights",
+   "channel": "Dahua Technology Channel",
+   "channelId": "UC8eFvmjnPkQ2ROnABxHkEYw",
+   "published": "2026-12-01",
+   "duration": 92,
+   "short": false,
+   "stats": {
+    "views": 434,
+    "likes": 11,
+    "comments": null,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "كاميرات للمحلات بكشف AI يقلل الإنذارات الكاذبة. خذ نقطتين وقارنهم مع الكاميرات لي تبيع قبل ما تكلم تاجر.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "U0kn4EvgB8g",
+   "domain": "cam",
+   "title": "SMB Exhibition Board Explanation-Shops",
+   "channel": "Hikvision Corporate Channel",
+   "channelId": "UCAt5uHvm5r71kxgm3SYyoPw",
+   "published": "2026-12-02",
+   "duration": 185,
+   "short": false,
+   "stats": {
+    "views": 162,
+    "likes": 6,
+    "comments": null,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "شرح حل كامل للمحلات (أمن، سلعة، تسيير). منو حضر باقة Vortech جاهزة للتجار.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "g-OD03UVSJA",
+   "domain": "ai",
+   "title": "اتكلم عربي والعميل يسمعك ألماني! Cicada مترجم فوري مجاني",
+   "channel": "ePreneurs",
+   "channelId": "UC-LKb9hpKpJFQCXngQOTbXQ",
+   "published": "2026-12-02",
+   "duration": 61,
+   "short": true,
+   "stats": {
+    "views": 810,
+    "likes": 74,
+    "comments": 13,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "أداة مجانية تترجم صوتك فوريا. جربها في مكالمة مع مورد أجنبي قبل ما تعتمد عليها.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "4uSTpEu8NBg",
+   "domain": "biz",
+   "title": "Should I Create A New Offer?",
+   "channel": "Alex Hormozi",
+   "channelId": "UCUyDOdBWhC1MCxEjC46d-zw",
+   "published": "2026-12-01",
+   "duration": 105,
+   "short": true,
+   "stats": {
+    "views": 11802,
+    "likes": 440,
+    "comments": 19,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "قبل ما تزيد عرض جديد قول «لا» أكثر. طبقها على باقات Vortech: باقة واضحة أحسن من عروض كثيرة.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "3o0S0kZpagY",
+   "domain": "biz",
+   "title": "Which \"Boring\" Business Will Make You Rich In 2027",
+   "channel": "Codie Sanchez",
+   "channelId": "UC5fI3kxC-ewZ6ZXEYgznM7g",
+   "published": "2026-12-01",
+   "duration": 34,
+   "short": true,
+   "stats": {
+    "views": 26392,
+    "likes": 708,
+    "comments": 17,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "فكرة أعمال «مملة» تتكرر. احسب هل صيانة الكاميرات بعقد سنوي تنفع عندك. هي فكرة تدرس، ماشي وعد.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "fJqXoSYKRQc",
+   "domain": "china",
+   "title": "How Buyers Really Source in Yiwu Market with a Yiwu Agent",
+   "channel": "Goldenshiny Trading",
+   "channelId": "UCKh8StNfKiZRG8tSZkuRtJA",
+   "published": "2026-11-29",
+   "duration": 271,
+   "short": false,
+   "stats": {
+    "views": 16915,
+    "likes": 5,
+    "comments": 1,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "كيفاش يخدم المشتري مع وكيل في ييوو قبل ما يدفع. طبق: عينة قبل الدفع، وتعلم كلمات الشغل بالإنجليزية.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "TsszPfKUDH0",
+   "domain": "fin",
+   "title": "ركود اقتصادي بفرنسا",
+   "channel": "Finance Bdarija",
+   "channelId": "UCODSq0lKNepUR-g_C2tv5HA",
+   "published": "2026-11-30",
+   "duration": 107,
+   "short": true,
+   "stats": {
+    "views": 80582,
+    "likes": 1368,
+    "comments": 109,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "ركود فرنسا يمس الأورو والجالية والتحويلات. اكتب 3 أرقام تتبعهم كل أسبوع، ماشي نصيحة شراء.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "WCTujwsC04I",
+   "domain": "re",
+   "title": "الفرق بين المقاول والمطور العقاري",
+   "channel": "Ahmed Hisham Banknote",
+   "channelId": "UCOvUwFo7JVTRHBL5h4B-cXg",
+   "published": "2026-12-01",
+   "duration": 80,
+   "short": true,
+   "stats": {
+    "views": 2180,
+    "likes": 70,
+    "comments": 1,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "فرق تحتاجه قبل ما تتعامل مع مرقي أو مقاول على أرضك. مصري، 80 ثانية.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "p4KSB2gKLVU",
+   "domain": "ai",
+   "title": "وكيل Muse ولا n8n؟ تستخدم أنهي وإمتى ؟",
+   "channel": "ePreneurs",
+   "channelId": "UC-LKb9hpKpJFQCXngQOTbXQ",
+   "published": "2026-11-29",
+   "duration": 59,
+   "short": true,
+   "stats": {
+    "views": 1355,
+    "likes": 63,
+    "comments": 22,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "اختار الأداة لأتمتة واتساب وجدول الطلبات تاع Vortech، وابدأ بأتمتة وحدة.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "qoFSohWmivc",
+   "domain": "ecom",
+   "title": "How to Make Your First AI Video Ad (No Experience Needed)",
+   "channel": "Mounaim RA",
+   "channelId": "UC18rejYv_Liu5f1MupAgSQA",
+   "published": "2026-11-27",
+   "duration": 533,
+   "short": false,
+   "stats": {
+    "views": 6397,
+    "likes": 122,
+    "comments": 20,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "بالدارجة: أول إعلان فيديو بالـAI. جرب إعلان وحد لمنتج وحد بميزانية صغيرة وقس.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "mmlFFfe_hFw",
+   "domain": "eng",
+   "title": "What impact do tropical storms have?",
+   "channel": "BBC Learning English",
+   "channelId": "UCHaHD477h-FeBbVh9Sh7syA",
+   "published": "2026-12-02",
+   "duration": 41,
+   "short": true,
+   "stats": {
+    "views": 6612,
+    "likes": 267,
+    "comments": 1,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "مفردات الطقس والأضرار في 41 ثانية. ركب كلمتين في جملة على تأخر الشحن لمورد.",
+   "curated": true
+  },
+  {
+   "platform": "youtube",
+   "id": "afuVW-M3yAM",
+   "domain": "ai",
+   "title": "ازاي تستخدم الـAI في شغلك صح؟ 5 خطوات قبل أي أداة (SMART BUILD)",
+   "channel": "ePreneurs",
+   "channelId": "UC-LKb9hpKpJFQCXngQOTbXQ",
+   "published": "2026-11-28",
+   "duration": 262,
+   "short": false,
+   "stats": {
+    "views": 762,
+    "likes": 20,
+    "comments": 3,
+    "asOf": "2026-12-02T23:30:00+01:00",
+    "source": "yt-dlp"
+   },
+   "why": "5 خطوات تخطيط قبل أي أداة. طبقها على أتمتة وحدة في Vortech قبل ما تشري أداة.",
+   "curated": true
+  }
+ ],
+ "news": [
+  {
+   "domain": "cam",
+   "title": "Hikvision follows Dahua in exit from US surveillance camera market",
+   "source": "Biometric Update",
+   "published": "2026-11-30",
+   "url": "https://www.biometricupdate.com/202611/hikvision-follows-dahua-in-exit-from-us-surveillance-camera-market",
+   "why": "ماركتان كبار خرجو من السوق الأمريكي. ما يمسش الجزائر مباشرة، لكن خلي عندك بديل ماركة وراجع الضمان مع الموزع قبل أي صفقة كبيرة.",
+   "curated": true
+  },
+  {
+   "domain": "cam",
+   "title": "Hikvision releases free guidebook on linking video, access control, alarms and more in SMB projects",
+   "source": "PR Newswire (بيان Hikvision)",
+   "published": "2026-11-30",
+   "url": "https://www.prnewswire.com/news-releases/hikvision-releases-free-guidebook-on-linking-video-access-control-alarms-and-more-in-smb-projects-302952416.html",
+   "why": "دليل مجاني للمركبين: كيفاش تربط كاميرا مع إنذار ودخول. حمله وركب منو باقة للمحلات والفيلات تزيد فيها عقد صيانة.",
+   "curated": true
+  },
+  {
+   "domain": "biz",
+   "title": "Régularisation fiscale à 8 % en Algérie : le fisc rappelle l’échéance du 31 décembre",
+   "source": "TSA",
+   "published": "2026-12-02",
+   "url": "https://www.tsa-algerie.com/regularisation-fiscale-a-8-le-fisc-invite-les-concernes-a-se-depecher/",
+   "why": "آخر أجل 31 ديسمبر 2026. إذا وضعيتك الجبائية تحتاج تسوية، شاور محاسب هاد الأسبوع قبل ما يفوت الوقت.",
+   "curated": true
+  },
+  {
+   "domain": "money",
+   "title": "هذا جديد إجراءات تشجيع التعاملات غير النقدية وتقليص «الكاش»",
+   "source": "الشروق أونلاين",
+   "published": "2026-12-02",
+   "url": "https://www.echoroukonline.com/%D9%87%D8%B0%D8%A7-%D8%AC%D8%AF%D9%8A%D8%AF-%D8%A5%D8%AC%D8%B1%D8%A7%D8%A1%D8%A7%D8%AA-%D8%AA%D8%B4%D8%AC%D9%8A%D8%B9-%D8%A7%D9%84%D8%AA%D8%B9%D8%A7%D9%85%D9%84%D8%A7%D8%AA-%D8%BA%D9%8A%D8%B1-%D8%A7",
+   "why": "بنك الجزائر وحد صيغة السند لأمر (تعليمة 14-2026). إذا تبيع بآجال لتجار، اسقسي بنكك على النموذج الجديد.",
+   "curated": true
+  },
+  {
+   "domain": "money",
+   "title": "سعر الذهب اليوم في الجزائر بأسواق الصاغة لجميع الأعيرة بتاريخ 2 ديسمبر 2026",
+   "source": "Altaqrer",
+   "published": "2026-12-02",
+   "url": "https://gold.altaqrer.com/gold-price-algeria-2026-12-02/",
+   "why": "عيار 21 قريب 14 ألف دج للجرام خام (المواقع تختلف شوية). قارن سعر البيع والشراء عند الصايغ، والمصنعية تتزاد عند الشراء.",
+   "curated": true
+  },
+  {
+   "domain": "china",
+   "title": "Importations en Algérie : ouverture de la plateforme PPI 2027, désormais annuelle",
+   "source": "TSA",
+   "published": "2026-12-02",
+   "url": "https://www.tsa-algerie.com/importations-ouverture-de-la-plateforme-ppi-2027-avec-un-changement-majeur/",
+   "why": "من 3 ديسمبر إلى 28 فيفري 2027 PPI سنوي بدل نصف سنوي، لمتعاملي الإنتاج (تسيير/تجهيز). إذا تستورد معدات لورشة، حضر أرقام دقيقة.",
+   "curated": true
+  },
+  {
+   "domain": "china",
+   "title": "Visa Chine : les Algériens exclus de l'exemption 2028",
+   "source": "Algerie360",
+   "published": "2026-12-02",
+   "url": "https://www.algerie360.com/visa-chine-algeriens-exemption-49-pays-2028/",
+   "why": "الجزائري يحتاج فيزا للصين مهما كان السبب (Canton Fair ولا ييوو). قدم الفيزا قبل ما تحجز التذكرة.",
+   "curated": true
+  },
+  {
+   "domain": "re",
+   "title": "Foncier économique: L’opération de recensement s’accélère",
+   "source": "Les Enjeux Eco",
+   "published": "2026-12-01",
+   "url": "https://lesenjeuxeco.dz/foncier-economique-loperation-de-recensement-saccelere/",
+   "why": "إحصاء العقار الاقتصادي يخلص نهاية ديسمبر وتتغذى منصة المستثمر. إذا تفكر في مستودع أو ورشة، تابع المنصة.",
+   "curated": true
+  },
+  {
+   "domain": "ai",
+   "title": "Agent-Built Zaps Are Now in Public Beta",
+   "source": "Zapier",
+   "published": "2026-12-01",
+   "url": "https://zapier.com/blog/agent-built-zaps/",
+   "why": "وكيل AI يبني لك أتمتة تخدم لوحدها. Pro تجريبي مجانا حتى 31 ديسمبر: جرب أتمتة وحدة لطلبات Vortech قبل ما تدفع.",
+   "curated": true
+  }
+ ]
+}

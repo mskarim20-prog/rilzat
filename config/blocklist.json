@@ -1,0 +1,20 @@
+{
+  "_readme": "قواعد المحتوى (من prefs.md). hide = نخبيو العنصر. label = نخليوه بصح نحطو عليه تحذير.",
+  "hide": {
+    "riba_leverage": ["leverage", "رافعة مالية", "futures", "فيوتشر", "options trading", "أوبشن", "margin trading", "مارجن", "forex", "فوركس", "swap", "قرض بفائدة", "بالفائدة", "prop firm", "binance.com/join"],
+    "profit_promise": ["ربح في الشهر", "ربح مضمون", "أرباح مضمونة", "guaranteed profit", "get rich quick", "% ربح", "دخل سلبي مضمون"],
+    "politics": ["انتخاب", "élection", "election", "حزب", "parti politique", "البرلمان", "parlement", "اليمين", "Vox", "الرئاسيات", "Israël", "إسرائيل", "Mbappé", "Booba"],
+    "spying": ["تجسس", "espionner", "spy on", "مراقبة الزوجة", "اختراق هاتف", "hack phone"],
+    "ads_low_value": ["Black Friday", "$5", "Course Sale", "Join Rachel", "Academy for", "سارع بالتسجيل"],
+    "school_exam": ["اختبار", "BEM", "بيام", "مراجعة انجليزية", "حل اختبار", "الفصل الأول"],
+    "sport_misc": ["مباراة", "match de football", "الزمالك", "كرة القدم", "météo", "الطقس غدا"]
+  },
+  "label": {
+    "crypto": {
+      "words": ["bitcoin", "بيتكوين", "crypto", "كريبتو", "عملات رقمية", "العملات المشفرة", "binance", "بينانس", "usdt", "ethereum", "إيثريوم"],
+      "text": "غير قانوني في الجزائر (قانون 25-10): معلومة وتحذير برك"
+    }
+  },
+  "excludeIds": ["kRK9w_Qs1Ac", "ZyU-KnA9864", "QAaKy5mW_hE", "IXGOjqbx6u8"],
+  "hideHashtagOnlyTitles": true
+}

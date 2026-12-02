@@ -1,0 +1,327 @@
+[
+  {
+    "platform": "youtube",
+    "channelId": "UCODSq0lKNepUR-g_C2tv5HA",
+    "name": "Finance Bdarija",
+    "domain": "fin",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCOvUwFo7JVTRHBL5h4B-cXg",
+    "name": "Ahmed Hisham Banknote",
+    "domain": "fin",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCGGA53DaGJKch11x80EsxtQ",
+    "name": "علي الحامد",
+    "domain": "fin",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCZCP8X9CMaeWMTGR-7EcsjQ",
+    "name": "Aziz Nawfal عزيز نوفل",
+    "domain": "fin",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCUib2iuw_LhjWbRD4IhoyvA",
+    "name": "COSOB",
+    "domain": "fin",
+    "status": "نادر"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCig3lwLE3qHchdt8oZV11DA",
+    "name": "Invest DZ",
+    "domain": "re",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCTQA7-iZzCm-KRIweAvBcIQ",
+    "name": "Adam Algerie Business",
+    "domain": "re",
+    "status": "نادر (آخر نشر جانفي 2026)"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCV6KDgJskWaEckne5aPA0aQ",
+    "name": "Graham Stephan",
+    "domain": "re",
+    "status": "نشيط"
+  },
+  {
+    "platform": "tiktok",
+    "handle": "elwakil_immobilier",
+    "name": "@elwakil_immobilier (589.5K)",
+    "domain": "re",
+    "status": "للأسعار برك",
+    "note": "مصدر للتحقق اليدوي برك: ما نجيبوش منو فيديوهات أوتوماتيك"
+  },
+  {
+    "platform": "tiktok",
+    "handle": "jad_immobilier",
+    "name": "@jad_immobilier (489.6K)",
+    "domain": "re",
+    "status": "للأسعار برك",
+    "note": "مصدر للتحقق اليدوي برك: ما نجيبوش منو فيديوهات أوتوماتيك"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCUyDOdBWhC1MCxEjC46d-zw",
+    "name": "Alex Hormozi",
+    "domain": "biz",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UC5fI3kxC-ewZ6ZXEYgznM7g",
+    "name": "Codie Sanchez",
+    "domain": "biz",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCrusF4_NrZbzLxtX0ZRfLEQ",
+    "name": "بودكاست المفيد El Moufid / Raed Podcast",
+    "domain": "biz",
+    "status": "نشيط؟"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCcnsghoDG2AObm8l-lGzxCQ",
+    "name": "Sourcing with Kian",
+    "domain": "china",
+    "status": "نادر (شهريا تقريبا)"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCKh8StNfKiZRG8tSZkuRtJA",
+    "name": "Goldenshiny Trading",
+    "domain": "china",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCVPyHBp5T0zjpL2Z4RFlLsA",
+    "name": "Haitham in China هيثم في الصين",
+    "domain": "china",
+    "status": "نادر"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCpwU_lp-8R5jwJ9R2-v3RkQ",
+    "name": "yaserbabachina",
+    "domain": "china",
+    "status": "نشيط (العناوين ضعيفة، نراجع)"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCHaHD477h-FeBbVh9Sh7syA",
+    "name": "BBC Learning English",
+    "domain": "eng",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCz4tgANd4yy8Oe0iXCdSWfA",
+    "name": "English with Lucy",
+    "domain": "eng",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCvn_XCl_mgQmt3sD753zdJA",
+    "name": "Rachel's English",
+    "domain": "eng",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCrPy3ydQE077QDARc_7jLCw",
+    "name": "جيل الإنجليزية",
+    "domain": "eng",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCKn877iiiE_ZhCGuWhjQ-tQ",
+    "name": "Salem DZTube",
+    "domain": "ecom",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UC8dkVNqf6-H5vME7jTlOYAw",
+    "name": "walid mahdi",
+    "domain": "ecom",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCCoimKYg5F30JJ-BIJVULGg",
+    "name": "Flown marketing",
+    "domain": "ecom",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UC18rejYv_Liu5f1MupAgSQA",
+    "name": "Mounaim RA",
+    "domain": "ecom",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCvCI-WRtHEZKUvcLj1eM8uA",
+    "name": "Idris Ecom",
+    "domain": "ecom",
+    "status": "نادر"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UC-LKb9hpKpJFQCXngQOTbXQ",
+    "name": "ePreneurs",
+    "domain": "ai",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCGP8LgaWO1lLfFQUQ2BA7rA",
+    "name": "Yehia Tech",
+    "domain": "ai",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCDqp23rTdCo_tXsuHLYF47Q",
+    "name": "مدرسة الذكاء الاصطناعي",
+    "domain": "ai",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UChpleBmo18P08aKCIgti38g",
+    "name": "Matt Wolfe",
+    "domain": "ai",
+    "status": "نشيط"
+  },
+  {
+    "platform": "tiktok",
+    "handle": "ai_lab30",
+    "name": "@ai_lab30 (Ai Lab بالعربي)",
+    "domain": "ai",
+    "status": "نشيط؟",
+    "note": "مصدر للتحقق اليدوي برك: ما نجيبوش منو فيديوهات أوتوماتيك"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCQYu05nDVY_HVk53ya8XKWQ",
+    "name": "Naif Almahmoud نايف المحمود",
+    "domain": "trade",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCmZL01yhXN7cpEFt_b5aJnw",
+    "name": "Musaffa Fintech",
+    "domain": "trade",
+    "status": "نادر"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCJ1XkCUAD6gduxaUl3sUtXA",
+    "name": "Fouad Sidky - دروس في الفلوس",
+    "domain": "money",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCAt5uHvm5r71kxgm3SYyoPw",
+    "name": "Hikvision Corporate Channel",
+    "domain": "cam",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UC8eFvmjnPkQ2ROnABxHkEYw",
+    "name": "Dahua Technology",
+    "domain": "cam",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UC7lId2wepehsWborma261PA",
+    "name": "Imou",
+    "domain": "cam",
+    "status": "نادر (آخر 2026-03)"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCOqinWxvUjDgFbdjic1pdGA",
+    "name": "احتراف كاميرات المراقبة",
+    "domain": "cam",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCSKSZsM7OEcW4JVyxPJUhwg",
+    "name": "Ajax Systems",
+    "domain": "cam",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCOvUwFo7JVTRHBL5h4B-cXg",
+    "name": "Ahmed Hisham Banknote",
+    "domain": "re",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCZCP8X9CMaeWMTGR-7EcsjQ",
+    "name": "Aziz Nawfal عزيز نوفل",
+    "domain": "biz",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCODSq0lKNepUR-g_C2tv5HA",
+    "name": "Finance Bdarija",
+    "domain": "trade",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCGGA53DaGJKch11x80EsxtQ",
+    "name": "علي الحامد",
+    "domain": "trade",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCOvUwFo7JVTRHBL5h4B-cXg",
+    "name": "Ahmed Hisham Banknote",
+    "domain": "money",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCGGA53DaGJKch11x80EsxtQ",
+    "name": "علي الحامد",
+    "domain": "money",
+    "status": "نشيط"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCODSq0lKNepUR-g_C2tv5HA",
+    "name": "Finance Bdarija",
+    "domain": "money",
+    "status": "نشيط"
+  }
+]
