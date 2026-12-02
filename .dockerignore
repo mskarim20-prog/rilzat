@@ -6,3 +6,4 @@ data/feedback.json
 data/feedback.jsonl
 .git
 .vote_key
+.private_link

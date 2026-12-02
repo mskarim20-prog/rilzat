@@ -5,3 +5,4 @@ data/cache.json
 data/feedback.json
 data/feedback.jsonl
 .vote_key
+.private_link
