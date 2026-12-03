@@ -73,7 +73,7 @@ document.addEventListener('submit', async (e) => {
   const pw = $('#login-pass').value; const err = $('#login-err');
   try {
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), credentials: 'same-origin' });
-    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch {} pullSaved(); return; }
+    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch (e) { console.warn('[login] feed refresh failed', e && e.status); setTimeout(() => toast('دخلت، بصح الفيد ما تجددش. اسحب لتحت ولا عاود حل التطبيق'), 2100); } pullSaved(); return; }
     err.textContent = r.status === 429 ? 'محاولات بزاف، استنى شوية وعاود' : 'كلمة السر غالطة';
   } catch { err.textContent = 'ما قدرناش نوصلو للسيرفر'; }
 });
