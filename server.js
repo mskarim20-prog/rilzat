@@ -56,7 +56,8 @@ let accounts = readJSON('data/accounts.json', []);
 let seed = readJSON('data/seed.json', { videos: [], news: [] });
 let social = readJSON('data/social.json', { items: [] });
 let blocklist = readJSON('config/blocklist.json', { hide: {}, label: {}, excludeIds: [] });
-let compiledRules = rules.load(blocklist);
+const loadRules = (bl, prev) => { try { return rules.load(bl); } catch (e) { console.error('[rules] load failed, keeping previous/default rules:', e.message); return prev || rules.load({}); } };
+let compiledRules = loadRules(blocklist);
 let cache = stateRead('cache.json', { videos: [], news: [], videosAt: null, newsAt: null, errors: [] });
 // الحالة الشخصية (تتحمّل من store قبل ما يبدا السرفر): تصويتات، إشارات، تفضيلات، مجالات مضافة
 let feedback = { votes: [] };
@@ -102,7 +103,8 @@ const VIDEO_ONLY = new Set(['school_exam', 'ads_low_value']);
 function checkRules(text, kind, id) {
   const t = lc(text);
   if (id && (blocklist.excludeIds || []).includes(id)) return { hide: 'excluded' };
-  const pol = rules.politicalHit(text, compiledRules);
+  let pol = null;
+  try { pol = rules.politicalHit(text, compiledRules); } catch (e) { console.error('[rules] match', e.message); }
   if (pol) return { hide: pol.cat, hit: pol.hit };
   for (const [cat, words] of Object.entries(blocklist.hide || {})) {
     if (kind === 'news' && VIDEO_ONLY.has(cat)) continue;
@@ -114,7 +116,8 @@ function checkRules(text, kind, id) {
   return { labels };
 }
 function applyContentRules(items, kind) {
-  const polCh = kind === 'news' ? {} : rules.politicalChannels(items, compiledRules);
+  let polCh = {};
+  if (kind !== 'news') { try { polCh = rules.politicalChannels(items, compiledRules); } catch (e) { console.error('[rules] channels', e.message); } }
   const kept = [], hidden = [];
   for (const it of items) {
     const r = checkRules(`${it.title || ''} ${it.description || ''}`, kind, it.id);
@@ -410,5 +413,5 @@ loadState().catch((e) => console.error('[state] load', e.message)).finally(() =>
   refreshAll();
   setInterval(refreshAll, REFRESH_MIN * 60e3);
   fs.watch(path.join(ROOT, 'data'), (ev, f) => { if (f === 'social.json') social = readJSON('data/social.json', { items: [] }); if (f === 'seed.json') seed = readJSON('data/seed.json', seed); });
-  fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); compiledRules = rules.load(blocklist); });
+  fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); compiledRules = loadRules(blocklist, compiledRules); });
 }));

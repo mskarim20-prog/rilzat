@@ -45,3 +45,6 @@
 - الميزانية: `config/budget.json` (السقف 0$) و`lib/budget.js`.
 - `npm test` للاختبارات، `npm run backup -- --env <ملف> --prefix rilzat:` للنسخة الاحتياطية.
 - التفاصيل: `docs/phase0-report.md`، المواصفات: `docs/SPEC.md`.
+
+## قواعد المحتوى
+فلتر السياسة/الرأي الديني والاستثناءات الاقتصادية: شوف [docs/content-rules.md](docs/content-rules.md).
