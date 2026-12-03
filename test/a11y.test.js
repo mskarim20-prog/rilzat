@@ -33,3 +33,9 @@ test('document language and icon-only play control', () => {
   assert.ok(/data-nav="play"[^>]*aria-label="شغّل \/ وقّف"/.test(html));
   assert.ok(/id="play-ico"[^>]*aria-hidden="true"/.test(html));
 });
+test('setCap keeps CC aria-pressed in sync after toggle', () => {
+  const i = app.indexOf("const cc = $('.cb.cc', el);");
+  assert.ok(i > 0, 'setCap CC line missing');
+  const chunk = app.slice(i, i + 200);
+  assert.ok(chunk.includes("setAttribute('aria-pressed'"), chunk);
+});

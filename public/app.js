@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v9 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v10 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -385,7 +385,7 @@ function applyCaptions(P) {
 function capRetry(P) { [400, 1500, 3500, 7000].forEach((t) => setTimeout(() => applyCaptions(P), t)); }
 function setCap(it, mode) {
   S.cap[it.key] = mode; const el = slideEl(S.idx);
-  if (el) { const tr = $('.rb.tr', el); if (tr) { tr.classList.toggle('off', mode !== 'ar'); tr.setAttribute('aria-pressed', mode === 'ar'); } const cc = $('.cb.cc', el); if (cc) cc.classList.toggle('on', mode !== 'off'); }
+  if (el) { const tr = $('.rb.tr', el); if (tr) { tr.classList.toggle('off', mode !== 'ar'); tr.setAttribute('aria-pressed', mode === 'ar'); } const cc = $('.cb.cc', el); if (cc) { cc.classList.toggle('on', mode !== 'off'); cc.setAttribute('aria-pressed', mode !== 'off'); } }
   applyCaptions(S.active); if (mode !== 'off') capRetry(S.active);
   toast(mode === 'ar' ? 'الترجمة العربية خدامة' : mode === 'orig' ? 'الترجمة بلغة الفيديو' : 'الترجمة طافية');
 }
@@ -638,7 +638,7 @@ function openSettings() {
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v9</p>`, 'settings');
+    <p class="note">ريلزات v10</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
