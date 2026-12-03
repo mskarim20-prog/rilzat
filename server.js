@@ -121,7 +121,8 @@ async function refreshBotFeed() {
       j = JSON.parse(t);
     }
     if (!j || typeof j !== 'object' || !Array.isArray(j.items)) return;
-    botRemote = { items: j.items.slice(0, SO.BOT_MAX) }; botRemoteAt = new Date().toISOString();
+    // فرز أولي للشكل (review #23)؛ التحقق الكامل في SO.botItems عند كل استعمال
+    botRemote = { items: j.items.filter((x) => x && typeof x === 'object' && !Array.isArray(x) && x.verified_by === 'bot' && typeof x.url === 'string' && typeof x.id === 'string').slice(0, SO.BOT_MAX) }; botRemoteAt = new Date().toISOString();
     console.log(`[social-bot] feed items=${botRemote.items.length}`);
   } catch (e) { console.log('[social-bot] feed error', e.name || 'error'); }
 }
