@@ -1,0 +1,10 @@
+'use strict';
+const test = require('node:test'); const assert = require('node:assert'); const crypto = require('crypto');
+const c = require('../lib/crypt');
+const key = crypto.randomBytes(32);
+test('roundtrip', () => { const o = { goal: 'مثال وهمي', n: 42, list: [1, 2] }; const e = c.encrypt(o, key); assert.match(e, /^v1\./); assert.ok(!e.includes('مثال')); assert.deepStrictEqual(c.decrypt(e, key), o); });
+test('random iv', () => { assert.notStrictEqual(c.encrypt({ a: 1 }, key), c.encrypt({ a: 1 }, key)); });
+test('tamper rejected', () => { const e = c.encrypt({ a: 1 }, key).split('.'); const ct = Buffer.from(e[3], 'base64url'); ct[0] ^= 1; e[3] = ct.toString('base64url'); assert.throws(() => c.decrypt(e.join('.'), key)); });
+test('wrong key rejected', () => { assert.throws(() => c.decrypt(c.encrypt({ a: 1 }, key), crypto.randomBytes(32))); });
+test('wrong aad rejected', () => { assert.throws(() => c.decrypt(c.encrypt({ a: 1 }, key, 'goals'), key, 'projects')); });
+test('key from env (base64 + hex), bad length throws', () => { assert.strictEqual(c.keyFrom(key.toString('base64')).length, 32); assert.strictEqual(c.keyFrom(key.toString('hex')).length, 32); assert.throws(() => c.keyFrom('short')); });

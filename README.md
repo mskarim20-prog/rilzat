@@ -37,3 +37,11 @@
 
 ### ملاحظة
 بلا Upstash ولا قرص دائم، الأخبار والفيديوهات ما تتأثرش (تتجدد), برك التصويتات تتصفر.
+
+## المرحلة 0 (الأمان والحفظ)
+- الدخول: `APP_PASSWORD` + `SESSION_SECRET` ⇒ كوكي جلسة آمنة. الرابط القديم `?k=` (VOTE_KEY) يبقى يخدم.
+- الحفظ الدائم: `UPSTASH_REDIS_REST_URL/TOKEN` (البادئة `STORE_PREFIX`، افتراضيا `rilzat:`).
+- التشفير: `DATA_KEY` (AES-256-GCM) في `lib/crypt.js`.
+- الميزانية: `config/budget.json` (السقف 0$) و`lib/budget.js`.
+- `npm test` للاختبارات، `npm run backup -- --env <ملف> --prefix rilzat:` للنسخة الاحتياطية.
+- التفاصيل: `docs/phase0-report.md`، المواصفات: `docs/SPEC.md`.

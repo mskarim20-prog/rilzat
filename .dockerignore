@@ -10,3 +10,7 @@ data/feedback.jsonl
 
 .upstash.env
 data/signals.json
+backups/
+.app_password
+.secrets.env
+test/
