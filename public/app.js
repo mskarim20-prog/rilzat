@@ -105,7 +105,7 @@ function wasteCheck(it, ms) {
   S._hist = (S._hist || []).concat([it]).slice(-5);
   const why = Waste.check(S._hist); if (!why) return;
   S._wasteShown = true;
-  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-label', 'اقتراح'); el.setAttribute('aria-describedby', 'waste-msg');
+  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-label', 'اقتراح'); el.setAttribute('aria-describedby', 'waste-msg');
   S._wasteFocus = document.activeElement;
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { el.querySelector('[data-act=waste-no]').click(); } });
   el.innerHTML = `<p id="waste-msg">${why === 'channel' ? 'شفت 3 فيديوهات متتالية من نفس الحساب.' : 'شفت 3 فيديوهات متتالية في نفس الموضوع.'} نبدّلو لحاجة مختلفة؟</p><div class="nrow"><button class="pill on save" data-act="waste-go">إيه، بدّل</button><button class="pill" data-act="waste-no">عادي، كمّل</button></div>`;
