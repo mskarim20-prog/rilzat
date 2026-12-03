@@ -51,20 +51,41 @@ $('#play-ico').outerHTML = ICON.play.replace('<svg ', '<svg id="play-ico" ');
 // مفتاح التصويت: رابط خاص ?k=... يتخزن في الجهاز (voteKey) ويتنحى من الرابط
 (() => { try { const u = new URL(location.href); const k = u.searchParams.get('k'); if (k) { localStorage.setItem('voteKey', k); u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch {} })();
 const storedKey = () => { try { return localStorage.getItem('voteKey') || ''; } catch { return ''; } };
+// الدخول: كوكي جلسة (كلمة السر) ولا المفتاح القديم. needKey = لازم نبعثو المفتاح في الرأس
+const needKey = () => !!(S.meta && S.meta.votesNeedKey && !S.meta.authed);
+const canWrite = () => !needKey() || !!storedKey();
 function voteKey(ask = true) {
-  if (!S.meta || !S.meta.votesNeedKey) return '';
-  let k = storedKey();
-  if (!k && ask) { k = (prompt('دخّل مفتاح التصويت (مرة وحدة برك):') || '').trim(); if (k) localStorage.setItem('voteKey', k); }
+  if (!needKey()) return '';
+  const k = storedKey();
+  if (!k && ask) { if (S.meta.login) openLogin(); else { const x = (prompt('دخّل مفتاح التصويت (مرة وحدة برك):') || '').trim(); if (x) { localStorage.setItem('voteKey', x); return x; } } }
   return k;
 }
+function openLogin(msg = '') {
+  openSheet('الدخول', `<p class="note">${esc(msg || 'دخّل كلمة السر باش يتسجل التصويت والحفظ والإشارات في حسابك.')}</p>
+    <form id="login-form" class="login" autocomplete="on">
+      <input id="login-pass" type="password" name="password" autocomplete="current-password" placeholder="كلمة السر" maxlength="200" required dir="ltr">
+      <button class="btn red" type="submit">دخول</button>
+    </form><p id="login-err" class="note" role="alert"></p>`, 'login');
+  setTimeout(() => { const i = $('#login-pass'); if (i) i.focus(); }, 50);
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'login-form') return; e.preventDefault();
+  const pw = $('#login-pass').value; const err = $('#login-err');
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), credentials: 'same-origin' });
+    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch {} return; }
+    err.textContent = r.status === 429 ? 'محاولات بزاف، استنى شوية وعاود' : 'كلمة السر غالطة';
+  } catch { err.textContent = 'ما قدرناش نوصلو للسيرفر'; }
+});
 
 // ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
 function signal(type, it, extra = {}) {
   if (!it || it.kind === 'news' || S.sigOff) return;
-  const need = S.meta && S.meta.votesNeedKey; const k = storedKey();
-  if (need && !k) return; // بلا مفتاح ما نبعثوش
-  fetch('/api/signal', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key: it.key, type, ...extra }) })
-    .then((r) => { if (r.status === 403 || r.status === 404) S.sigOff = true; }).catch(() => {});
+  const need = needKey(); const k = storedKey();
+  if (need && !k) { S.sigDropped = (S.sigDropped || 0) + 1; return; } // بلا دخول ما نبعثوش (نحسبو برك)
+  S.sigSent = (S.sigSent || 0) + 1;
+  fetch('/api/signal', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key: it.key, type, ...extra }) })
+    .then((r) => { if (r.ok) S.sigOk = (S.sigOk || 0) + 1; else if (r.status === 403) { S.sigOff = true; if (S.meta) S.meta.authed = false; } }).catch(() => {});
 }
 function watchStart(it) { S.watch = { it, ms: 0, last: null, done: false, maxPct: 0, seen: LS.get('rilzat:seen', {}) }; }
 function watchTick(playing, cur, dur) {
@@ -86,6 +107,9 @@ function markComplete() {
   seen[w.it.key] = Date.now(); const ks = Object.keys(seen); if (ks.length > 600) delete seen[ks[0]]; LS.set('rilzat:seen', seen);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseActive(); } });
+
+// صورة بديلة كي تفشل المصغّرة (بلا onerror inline باش يقبلها CSP)
+document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset.fall && t.src !== t.dataset.fall) t.src = t.dataset.fall; }, true);
 
 // ---------- البداية: نفيقو السرفر ----------
 async function boot() {
@@ -148,7 +172,7 @@ function slideHTML(it, i) {
   const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
   const ar = capMode(it) === 'ar';
   return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
-  ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" onerror="if(this.src!=='${fall}')this.src='${fall}'" alt="">` : `<div class="bg skel"></div>`}
+  ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
   ${!yt ? '<div class="emb"></div>' : ''}
   <div class="shade t"></div><div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
@@ -389,10 +413,10 @@ const allItems = () => [...S.items.videos, ...S.items.news];
 const findItem = (key) => S.list.find((x) => x.key === key) || allItems().find((x) => x.key === key);
 async function vote(key, v, reason) {
   const it = findItem(key); if (!it) return false;
-  const k = voteKey(); if (S.meta.votesNeedKey && !k) { toast('التصويت يحتاج الرابط الخاص (المفتاح)'); return false; }
+  const k = voteKey(); if (needKey() && !k) { if (!S.meta.login) toast('التصويت يحتاج الرابط الخاص (المفتاح)'); return false; }
   const send = v !== 'clear' && it.myVote === v && !reason ? 'clear' : v;
   try {
-    await api('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json', ...(S.meta.votesNeedKey ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key, vote: send, ...(reason ? { reason } : {}) }) });
+    await api('/api/feedback', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(needKey() ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key, vote: send, ...(reason ? { reason } : {}) }) });
     const mv = send === 'clear' ? null : send;
     allItems().concat(S.list).forEach((x) => { if (x.key === key) x.myVote = mv; });
     $$(`[data-key="${CSS.escape(key)}"]`).forEach((root) => {
@@ -402,7 +426,8 @@ async function vote(key, v, reason) {
     if (!reason) toast(send === 'like' ? 'مليح، نجيبلك كيفه أكثر' : send === 'dislike' ? 'مفهوم، ما نزيدش نجيبلك كيفه' : 'تنحى التصويت');
     return send;
   } catch (e) {
-    if (e.status === 403) { localStorage.removeItem('voteKey'); toast('مفتاح التصويت غالط، عاود حل الرابط الخاص'); }
+    if (e.status === 403) { localStorage.removeItem('voteKey'); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى ولا المفتاح غالط، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط، عاود حل الرابط الخاص'); }
+    else if (e.status === 429) toast('بزاف في وقت قصير، استنى شوية');
     else toast('ما تسجلش، عاود');
     return false;
   }
@@ -441,6 +466,8 @@ document.addEventListener('click', async (e) => {
     case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); syncSaved(b.dataset.k); openSaved(); break;
     case 'set-key': { const k = (prompt('دخّل مفتاح التصويت:') || '').trim(); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
     case 'del-key': localStorage.removeItem('voteKey'); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
+    case 'login': openLogin(); break;
+    case 'logout': try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch {} S.meta.authed = false; toast('خرجت'); openSettings(); break;
     case 'reload': closeSheet(); toast('نحدّثو…'); try { await loadFeeds(); renderAll(); toast('تحدّث'); } catch { toast('ما قدرناش نحدّثو دركا'); } break;
   }
 });
@@ -541,15 +568,16 @@ function openSearch() {
   });
 }
 function openSettings() {
-  const need = S.meta && S.meta.votesNeedKey; const has = !!storedKey();
+  const need = S.meta && S.meta.votesNeedKey; const has = !!storedKey(); const li = !!(S.meta && S.meta.authed);
   openSheet('إعدادات', `
+    ${S.meta && S.meta.login ? `<div class="set"><div>الحساب<small>${li ? 'داخل بكلمة السر ✓' : 'ماكش داخل'}</small></div>${li ? '<button class="btn" data-act="logout">خروج</button>' : '<button class="btn red" data-act="login">دخول</button>'}</div>` : ''}
     <div class="set"><div>التالي وحدو كي يكمل الفيديو</div><label class="sw"><input type="checkbox" data-set="autoNext" ${S.settings.autoNext ? 'checked' : ''}><span></span></label></div>
     <div class="set"><div>ترجمة عربية تلقائية<small>للفيديوهات لي عنوانها ماهوش بالعربية</small></div><label class="sw"><input type="checkbox" data-set="arDefault" ${S.settings.arDefault ? 'checked' : ''}><span></span></label></div>
-    <div class="set"><div>مفتاح التصويت<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : 'ماهوش مسجل: «عجبني» ما تخدمش') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn red" data-act="set-key">دخّلو</button>') : ''}</div>
+    <div class="set"><div>مفتاح التصويت (الرابط الخاص)<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : li ? 'ما يلزمش، راك داخل' : 'ماهوش مسجل') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn" data-act="set-key">دخّلو</button>') : ''}</div>
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>قريب: المجالات لي تحبها، الحسابات، وإعادة الضبط</small></div></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v5</p>`, 'settings');
+    <p class="note">ريلزات v6</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

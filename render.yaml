@@ -16,3 +16,9 @@ services:
         sync: false          # اختياري: تصويتات دائمة
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
+      - key: APP_PASSWORD
+        sync: false          # كلمة سر الدخول (المرحلة 0)
+      - key: SESSION_SECRET
+        sync: false          # توقيع كوكي الجلسة (عشوائي)
+      - key: DATA_KEY
+        sync: false          # مفتاح AES-256-GCM للبيانات الحساسة (32 بايت base64)
