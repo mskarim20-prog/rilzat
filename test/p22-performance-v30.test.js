@@ -27,6 +27,9 @@ test('video startup does not wait for pending news; news arrives separately', as
 test('late news from an old key is discarded', async () => {
   const h = harness(); await h.run(); h.setKey('new'); h.resolveNews([{ key: 'private' }]); await drain(); assert.equal(h.S.items.news.length, 0);
 });
+test('late authenticated news is discarded after logout on the same metadata object', async () => {
+  const h = harness(); await h.run(); h.S.meta.authed = false; h.resolveNews([{ key: 'private' }]); await drain(); assert.equal(h.S.items.news.length, 0);
+});
 test('failure of news never clears the successfully loaded video list', async () => {
   const h = harness(); h.rejectNews(new Error('offline')); await h.run(); await drain(); assert.equal(h.S.items.videos[0].key, 'video');
 });
