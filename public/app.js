@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v18 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v19 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -73,7 +73,7 @@ document.addEventListener('submit', async (e) => {
   const pw = $('#login-pass').value; const err = $('#login-err');
   try {
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), credentials: 'same-origin' });
-    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch {} return; }
+    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch {} pullSaved(); return; }
     err.textContent = r.status === 429 ? 'محاولات بزاف، استنى شوية وعاود' : 'كلمة السر غالطة';
   } catch { err.textContent = 'ما قدرناش نوصلو للسيرفر'; }
 });
@@ -82,6 +82,18 @@ async function postKey(path, body) {
   const k = voteKey(); if (needKey() && !k) { if (!S.meta.login) toast('هذا يحتاج الرابط الخاص (المفتاح)'); return null; }
   try { return await api(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(needKey() ? { 'x-vote-key': k } : {}) }, body: JSON.stringify(body) }); }
   catch (e) { if (e.status === 403) { localStorage.removeItem('voteKey'); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط'); } else toast('ما تسجلش، عاود'); return null; }
+}
+// ---------- المحفوظات بين الأجهزة (F-30): السيرفر هو المرجع كي تكون داخل؛ بلا دخول تبقى في الجهاز برك ----------
+function savedHeaders() { const need = needKey(); const k = storedKey(); if (need && !k) return null; return { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }; }
+async function savedRemote(body) {
+  const h = savedHeaders(); if (!h) return null;
+  try { const r = await api('/api/saved', body ? { method: 'POST', credentials: 'same-origin', headers: h, body: JSON.stringify(body) } : { credentials: 'same-origin', headers: h }); return r && Array.isArray(r.items) ? r.items : null; }
+  catch (e) { if (e.status === 403 && S.meta) S.meta.authed = false; return null; }
+}
+async function pullSaved() { // دمج: لي في الجهاز وما راهش في السيرفر يطلع، ومن بعد قائمة السيرفر هي لي تبان
+  if (!savedHeaders() || (needKey() && S.meta && S.meta.authed === false && !storedKey())) return;
+  const local = S.saved.slice(); const items = await savedRemote(local.length ? { op: 'merge', items: local } : null);
+  if (items) { S.saved = items; LS.set('rilzat:saved', S.saved); $$('[data-act="save"]').forEach((b) => { const c = b.closest('[data-key]'); if (c) syncSaved(c.dataset.key); }); }
 }
 // ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
 function signal(type, it, extra = {}) {
@@ -151,6 +163,7 @@ async function boot() {
   clearInterval(tick);
   const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
   renderAll();
+  pullSaved();
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
 }
 $('#splash-retry').addEventListener('click', boot);
@@ -500,7 +513,7 @@ document.addEventListener('click', async (e) => {
     case 'pj-kpi': pjDo(b, { action: 'kpi', id: b.dataset.id, name: ($('#pj-kn').value || '').trim(), target: ($('#pj-kt').value || '').replace(/[\s,]/g, ''), current: ($('#pj-kc').value || '').replace(/[\s,]/g, '') }); break;
     case 'cost': openCost(); break;
     case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
-    case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
+    case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط والمحفوظات يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
     case 'lab': openLab(b.dataset.t || 'project'); break;
     case 'lab-run': labRun(); break;
     case 'ex-run': exRun(); break;
@@ -533,7 +546,7 @@ document.addEventListener('click', async (e) => {
     case 'clear-domain': setDomain('all'); break;
     case 'domain': setDomain(b.dataset.d); closeSheet(); break;
     case 'jump': closeSheet(); jumpTo(b.dataset.k); break;
-    case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); syncSaved(b.dataset.k); openSaved(); break;
+    case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); savedRemote({ op: 'remove', key: b.dataset.k }); syncSaved(b.dataset.k); openSaved(); break;
     case 'set-key': { const k = (prompt('دخّل مفتاح التصويت:') || '').trim(); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
     case 'del-key': localStorage.removeItem('voteKey'); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
     case 'login': openLogin(); break;
@@ -568,8 +581,8 @@ async function share(it) {
 }
 function toggleSave(it) {
   const i = S.saved.findIndex((x) => x.key === it.key);
-  if (i >= 0) { S.saved.splice(i, 1); toast('تنحى من المحفوظات'); signal('unsave', it); }
-  else { S.saved.unshift({ key: it.key, kind: it.kind, title: it.title, platform: it.platform, id: it.id, url: it.url, short: it.short, domain: it.domain, channel: it.channel || it.account || it.source, published: it.published, savedAt: new Date().toISOString() }); toast('تحفظ ✓'); signal('save', it); }
+  if (i >= 0) { S.saved.splice(i, 1); toast('تنحى من المحفوظات'); signal('unsave', it); savedRemote({ op: 'remove', key: it.key }); }
+  else { S.saved.unshift({ key: it.key, kind: it.kind, title: it.title, platform: it.platform, id: it.id, url: it.url, short: it.short, domain: it.domain, channel: it.channel || it.account || it.source, published: it.published, savedAt: new Date().toISOString() }); toast('تحفظ ✓'); signal('save', it); savedRemote({ op: 'add', item: S.saved[0] }); }
   LS.set('rilzat:saved', S.saved); syncSaved(it.key);
 }
 function syncSaved(key) { const on = S.saved.some((x) => x.key === key); $$(`[data-key="${CSS.escape(key)}"] [data-act="save"]`).forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
@@ -773,6 +786,7 @@ async function openReport() { // التقرير الأسبوعي (F-11): أرق�
       <tr><td>دقايق مشاهدة</td><td>${+w.watchMinutes}</td><td>${+p.watchMinutes}</td><td dir="ltr">${pct(d.change.watchMinutes)}</td></tr>
       <tr><td>أيام نشطة</td><td>${+w.activeDays}/7</td><td>${+p.activeDays}/7</td><td></td></tr></tbody></table>
     <p class="note">${Object.entries(SIG).map(([k, n]) => `${n} ${+w.signals[k] || 0}`).join(' · ')}${w.completionRate != null ? ` · نسبة الإكمال ${Math.round(w.completionRate * 100)}%` : ''}</p>
+    ${d.quality ? `<h3 class="sh">جودة لي تتفرج فيه (قيمة المحتوى /100)</h3><p class="note">لي عجبوك/حفظتهم: ${d.quality.liked ? `${+d.quality.liked.avg} (${+d.quality.liked.n})` : '—'} · لي رفضتهم: ${d.quality.disliked ? `${+d.quality.disliked.avg} (${+d.quality.disliked.n})` : '—'} · وقت المشاهدة على محتوى عالي القيمة: ${d.quality.highValueWatchPct == null ? '—' : +d.quality.highValueWatchPct + '%'}</p>` : ''}
     <h3 class="sh">وين جات الفايدة</h3><p class="note">${d.topDomains.length ? d.topDomains.map((x) => `${esc(x.name)}: ${+x.useful} مفيد، ${+x.like} 👍، ${+x.dislike} 👎`).join('<br>') : '—'}</p>
     <h3 class="sh">أكثر حسابات فادوك</h3><p class="note">${d.topChannels.length ? d.topChannels.map((x) => `${esc(x.name)} (${+x.useful})`).join(' · ') : '—'}</p>
     <h3 class="sh">اقتراحات (حسب القيمة ثم التكلفة)</h3>${d.suggestions.map((x) => `<div class="set"><div dir="auto">${esc(x.text)}<small>${'★'.repeat(x.value)} · ${x.needsApproval ? 'يحتاج موافقتك' : x.cost === 0 ? '0$' : ''}</small></div></div>`).join('')}
@@ -925,7 +939,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v18</p>`, 'settings');
+    <p class="note">ريلزات v19</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
