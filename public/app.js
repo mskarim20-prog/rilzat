@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v28 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v29 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -41,7 +41,7 @@ function splashFail(err) {
   try {
     const sp = $('#splash'); if (!sp || sp.classList.contains('hidden') || sp.classList.contains('out')) return;
     const m = String((err && err.message) || err || '').slice(0, 90);
-    $('#splash-msg').textContent = 'صرات مشكلة في التطبيق. اضغط «إصلاح».'; $('#splash-time').textContent = m;
+    $('#splash-msg').textContent = 'صرات مشكلة في التطبيق. اضغط «إصلاح».'; $('#splash-time').textContent = m + ' · ' + APP_V;
     const rb = $('#splash-retry'); rb.textContent = 'إصلاح'; rb.classList.remove('hidden'); S._repair = true;
   } catch {}
 }
@@ -55,6 +55,14 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
+const APP_V = 'v29';
+// سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
+function why(e) {
+  if (!e) return 'سبب غير معروف';
+  if (e.status) return 'HTTP ' + e.status;
+  if (e.name === 'AbortError') return 'انتهى الوقت (السيرفر ما ردّش)';
+  return ((e.name || 'Error') + ': ' + String(e.message || '')).slice(0, 110);
+}
 async function api(p, opt = {}, ms = 15000) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
   try { const r = await fetch(p, { ...opt, signal: ctl.signal }); if (!r.ok) { const e = new Error(r.status); e.status = r.status; try { e.body = await r.json(); } catch {} throw e; } return await r.json(); } finally { clearTimeout(t); }
@@ -73,8 +81,11 @@ const ICON = {
 $('#play-ico').outerHTML = ICON.play.replace('<svg ', '<svg id="play-ico" ');
 
 // مفتاح التصويت: رابط خاص ?k=... يتخزن في الجهاز (voteKey) ويتنحى من الرابط
-(() => { try { const u = new URL(location.href); const k = u.searchParams.get('k'); if (k) { localStorage.setItem('voteKey', k); u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch {} })();
-const storedKey = () => { try { return localStorage.getItem('voteKey') || ''; } catch { return ''; } };
+// المفتاح حروف لاتينية برك. الرابط كي يتنسخ من تطبيقات الدردشة (عربي/RTL) ممكن يجيب معاه حروف مخفية (U+200F، U+200B…)؛
+// المتصفح يرفض رأس فيه حرف كيما هذا (TypeError في fetch) والفيد ما يجيش أبدا. ننظفوه كي يدخل وكي يتقرا.
+const cleanKey = (k) => String(k || '').replace(/[^\x21-\x7E]/g, '');
+(() => { try { const u = new URL(location.href); const k = cleanKey(u.searchParams.get('k')); if (u.searchParams.has('k')) { if (k) localStorage.setItem('voteKey', k); u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch {} })();
+const storedKey = () => { try { const raw = localStorage.getItem('voteKey') || ''; const k = cleanKey(raw); if (k !== raw) { if (k) localStorage.setItem('voteKey', k); else localStorage.removeItem('voteKey'); } return k; } catch { return ''; } };
 // الدخول: كوكي جلسة (كلمة السر) ولا المفتاح القديم. needKey = لازم نبعثو المفتاح في الرأس
 const needKey = () => !!(S.meta && S.meta.votesNeedKey && !S.meta.authed);
 // قراءة الفيد بالرابط الخاص: نبعثو المفتاح في الرأس (باش تبان فيديوهات البوت وتصويتاتك). بلا مفتاح = زائر
@@ -83,7 +94,7 @@ const canWrite = () => !needKey() || !!storedKey();
 function voteKey(ask = true) {
   if (!needKey()) return '';
   const k = storedKey();
-  if (!k && ask) { if (S.meta.login) openLogin(); else { const x = (prompt('دخّل مفتاح التصويت (مرة وحدة برك):') || '').trim(); if (x) { localStorage.setItem('voteKey', x); return x; } } }
+  if (!k && ask) { if (S.meta.login) openLogin(); else { const x = cleanKey(prompt('دخّل مفتاح التصويت (مرة وحدة برك):')); if (x) { localStorage.setItem('voteKey', x); return x; } } }
   return k;
 }
 function openLogin(msg = '') {
@@ -185,11 +196,11 @@ async function boot() {
     clearSnap(); S.meta = null; S.items.videos = []; S.items.news = [];
     first = await metaP.then((m) => ({ m }), (e) => ({ e }));
   }
-  if (first.e) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
+  if (first.e) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = why(first.e) + ' · ' + APP_V; rb.classList.remove('hidden'); return; }
   S.meta = first.m;
   S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
   try { await loadFeeds(t0); }
-  catch (e) { clearInterval(tick); msg.textContent = 'السيرفر فاق بصح ما جاش الفيد. عاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
+  catch (e) { clearInterval(tick); msg.textContent = 'السيرفر فاق بصح ما جاش الفيد. عاود.'; tm.textContent = why(e) + ' · ' + APP_V; rb.classList.remove('hidden'); return; }
   clearInterval(tick);
   const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
   renderAll();
@@ -262,6 +273,7 @@ async function loadFeeds(t0 = Date.now(), tries = 4) {
       return;
     }
     last = v.status === 'rejected' ? v.reason : new Error('bad feed');
+    if (last && !last.status && last.name === 'TypeError' && /header/i.test(String(last.message)) && storedKey()) { try { localStorage.removeItem('voteKey'); } catch {} toast('المفتاح المحفوظ فيه مشكل، تنحى. حل الرابط الخاص مرة أخرى'); continue; }
     if (!retryable(last) || i === tries - 1 || Date.now() - t0 > 120000) break;
     const m = $('#splash-msg'); if (m && !$('#splash').classList.contains('hidden')) m.textContent = 'السيرفر فاق، نجيبو الفيد…';
     await new Promise((r) => setTimeout(r, wait)); wait = Math.min(8000, wait * 2);
@@ -656,7 +668,7 @@ document.addEventListener('click', async (e) => {
     case 'domain': setDomain(b.dataset.d); closeSheet(); break;
     case 'jump': closeSheet(); jumpTo(b.dataset.k); break;
     case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); savedRemote({ op: 'remove', key: b.dataset.k }); syncSaved(b.dataset.k); openSaved(); break;
-    case 'set-key': { const k = (prompt('دخّل مفتاح التصويت:') || '').trim(); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
+    case 'set-key': { const k = cleanKey(prompt('دخّل مفتاح التصويت:')); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
     case 'del-key': localStorage.removeItem('voteKey'); clearSnap(); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
     case 'login': openLogin(); break;
     case 'logout': try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch {} S.meta.authed = false; clearSnap(); toast('خرجت'); openSettings(); break;
@@ -1077,7 +1089,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v28</p>`, 'settings');
+    <p class="note">ريلزات v29</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
