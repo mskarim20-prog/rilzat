@@ -180,3 +180,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 
 @media (min-width:700px){ .feed .slide{max-width:none} .rail{right:calc(50% - 250px)} .info{right:calc(50% - 180px);left:calc(50% - 250px)} }
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} .feed{scroll-behavior:auto} }
+
+.bars{margin:10px 0}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+.bar span{width:96px;flex:none}.bar small{color:var(--muted)}
+.bar i{flex:1;height:7px;border-radius:4px;background:#2a2d35;overflow:hidden}.bar b{display:block;height:100%;background:var(--teal)}
+.sh{font-size:15px;margin:16px 0 6px}
+.cdom{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.cdom small{color:var(--muted)}

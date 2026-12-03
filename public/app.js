@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v5 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v6 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -58,6 +58,11 @@ function voteKey(ask = true) {
   return k;
 }
 
+async function postKey(path, body) {
+  const k = voteKey(); if (S.meta.votesNeedKey && !k) { toast('هذا يحتاج الرابط الخاص (المفتاح)'); return null; }
+  try { return await api(path, { method: 'POST', headers: { 'content-type': 'application/json', ...(S.meta.votesNeedKey ? { 'x-vote-key': k } : {}) }, body: JSON.stringify(body) }); }
+  catch (e) { if (e.status === 403) { localStorage.removeItem('voteKey'); toast('مفتاح التصويت غالط'); } else toast('ما تسجلش، عاود'); return null; }
+}
 // ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
 function signal(type, it, extra = {}) {
   if (!it || it.kind === 'news' || S.sigOff) return;
@@ -407,6 +412,8 @@ async function vote(key, v, reason) {
     return false;
   }
 }
+const PEN_AR = { hype: 'مبالغة/عنوان مثير', shallow: 'سطحي', dup: 'مكرر', similarDisliked: 'يشبه حاجة ماعجبتكش', seen: 'تفرجت فيه', long: 'طويل', channel: 'الحساب ماعجبكش', topic: 'مجال نقصتو', alreadyLiked: 'عجبك من قبل', nearDuplicate: 'نفس المعلومة' };
+const SIG_AR = { more: 'مليح، نجيبلك أكثر من هذا', idea: 'تسجلت كفكرة مشروع 💡', applicable: 'تسجل: قابل للتطبيق', less: 'مفهوم، نقصو من هذا النوع' };
 const REASONS = [['topic', 'الموضوع ما يهمنيش'], ['shallow', 'المعلومات سطحية'], ['known', 'نعرفها من قبل'], ['creator', 'صاحب المحتوى ماهوش مفيد'], ['long', 'طويل بلا فايدة'], ['unreliable', 'معلومات ماهيش موثوقة'], ['dup', 'محتوى مكرر'], ['goals', 'ما يناسبش أهدافي'], ['block_account', 'ما تورّينيش هذا الحساب مرة أخرى']];
 function dislikeReasons(key) {
   openSheet('علاش ماعجبكش؟ (اختياري)', `<p class="note">اختار سبب باش نفهمو أكثر، ولا سكّر برك.</p>
@@ -425,7 +432,16 @@ document.addEventListener('click', async (e) => {
       else if (r) setTimeout(refreshUpcoming, 500);
       break;
     }
-    case 'reason': { const ok = await vote(b.dataset.key, 'dislike', b.dataset.r); if (ok) { closeSheet(); toast(b.dataset.r === 'block_account' ? 'مفهوم، الحساب هذا يتنقص' : 'شكرا، فهمنا'); setTimeout(refreshUpcoming, 400); } break; }
+    case 'reason': { const ok = await vote(b.dataset.key, 'dislike', b.dataset.r); if (ok) { closeSheet(); toast(b.dataset.r === 'block_account' ? 'مفهوم، الحساب هذا تحبس وما يبانش مرة أخرى' : 'شكرا، فهمنا'); setTimeout(refreshUpcoming, 400); } break; }
+    case 'sig': { const k2 = b.dataset.key; const it2 = findItem(k2); if (!it2) break; const r = await postKey('/api/signal', { key: k2, type: b.dataset.t }); if (r) { toast(SIG_AR[b.dataset.t] || 'تسجل'); closeSheet(); setTimeout(refreshUpcoming, 300); } break; }
+    case 'smart': openSmart(); break;
+    case 'prio': { const r = await postKey('/api/prefs', { priority: { [b.dataset.d]: +b.dataset.v } }); if (r) { openSmart(); S._dirty = true; } break; }
+    case 'mode': { const r = await postKey('/api/prefs', { mode: b.dataset.m }); if (r) { toast('تبدّل الوضع'); openSmart(); S._dirty = true; } break; }
+    case 'unblock': { const r = await postKey('/api/prefs', { unblock: b.dataset.c }); if (r) { toast('ترفع الحظر'); openSmart(); S._dirty = true; } break; }
+    case 'incl': { const r = await postKey('/api/prefs', { includeTopic: b.dataset.t }); if (r) { openSmart(); S._dirty = true; } break; }
+    case 'reset': { if (!confirm('متأكد؟ نرجعو الخوارزمية من الصفر (نحفظو نسخة احتياطية).')) break; const r = await postKey('/api/reset', {}); if (r) { toast('ترجعت الخوارزمية من الصفر'); closeSheet(); await loadFeeds(); renderAll(); } break; }
+    case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
+    case 'dom-act': { const r = await postKey('/api/domains', { action: b.dataset.a, code: b.dataset.d }); if (r) { toast(b.dataset.a === 'refresh' ? 'نعاودو ندوّرو…' : 'تم'); if (b.dataset.a !== 'refresh') { S.meta = await api('/api/meta'); S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n)); await loadFeeds(); renderAll(); } openDomains(); } break; }
     case 'tr': if (it) setCap(it, capMode(it) === 'ar' ? 'off' : 'ar'); break;
     case 'cc': if (it) setCap(it, capMode(it) === 'off' ? 'orig' : 'off'); break;
     case 'speed': { const rs = [1, 1.25, 1.5, 2]; S.rate = rs[(rs.indexOf(S.rate) + 1) % rs.length]; try { S.active.p.setPlaybackRate(S.rate); } catch {} $$('.cb.spd').forEach((x) => (x.textContent = S.rate + 'x')); break; }
@@ -488,7 +504,7 @@ function openSheet(title, html, name = '') {
   S.sheet = name; $('#sheet-title').textContent = title; $('#sheet-body').innerHTML = html; $('#sheet-body').scrollTop = 0;
   $('#scrim').classList.remove('hidden'); $('#sheet').classList.add('open'); $('#sheet').setAttribute('aria-hidden', 'false');
 }
-function closeSheet() { S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); }
+function closeSheet() { if (S._dirty) { S._dirty = false; setTimeout(refreshUpcoming, 50); } clearInterval(S.timers.dom); S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); }
 $('#scrim').addEventListener('click', closeSheet); $('#sheet-close').addEventListener('click', closeSheet);
 (() => { let y0 = null; const sh = $('#sheet'); sh.addEventListener('touchstart', (e) => { if ($('#sheet-body').scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true }); sh.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) closeSheet(); y0 = null; }, { passive: true }); })();
 
@@ -512,12 +528,57 @@ function openWhy(it) {
     ${it.why ? `<p class="note">علاش يفيدك: ${esc(it.why)}</p>` : ''}
     <p class="note">المجال: ${esc(DOM_AR[it.domain] || '—')} · ${esc(it.channel || it.account || it.source || '')}${it.curated ? ' · مختار ومراجَع' : ''}</p>
     ${st.asOf ? `<p class="note">الأرقام من ${st.source && st.source.includes('api') ? 'YouTube API' : 'يوتيوب (RSS، ماشي لحظية)'} · ${esc(algiers(st.asOf))} (الجزائر)</p>` : ''}
-    <p class="note">«عجبني» و«ماعجبنيش» وشحال تتفرج يبدلو الترتيب تاع الفيديوهات الجاية.</p>`);
+    ${it.explain ? `<div class="bars">${[['interest', 'اهتمامك', 30], ['value', 'القيمة', 25], ['goals', 'أهدافك', 20], ['cred', 'المصداقية', 15], ['fresh', 'الحداثة', 10]].map(([k, n, w]) => `<div class="bar"><span>${n} <small>${w}%</small></span><i><b style="width:${Math.round((it.explain[k] || 0) * 100)}%"></b></i></div>`).join('')}</div>
+    ${Object.keys(it.explain.penalties || {}).length ? `<p class="note">عقوبات: ${Object.entries(it.explain.penalties).map(([k, v]) => `${esc(PEN_AR[k] || k)} −${v}`).join('، ')}</p>` : ''}` : ''}
+    ${it.kind !== 'news' ? `<div class="dgrid" style="margin-top:10px">
+      <button class="dbtn" data-act="sig" data-t="more" data-key="${esc(it.key)}">➕ جيبلي أكثر مثل هذا</button>
+      <button class="dbtn" data-act="sig" data-t="idea" data-key="${esc(it.key)}">💡 حوّلها لفكرة مشروع</button>
+      <button class="dbtn" data-act="sig" data-t="applicable" data-key="${esc(it.key)}">✅ قابل للتطبيق</button>
+      <button class="dbtn" data-act="sig" data-t="less" data-key="${esc(it.key)}">➖ نقصلي هذا النوع</button>
+      <button class="dbtn" data-act="reason" data-r="known" data-key="${esc(it.key)}">نعرفو من قبل</button>
+      <button class="dbtn" data-act="reason" data-r="unreliable" data-key="${esc(it.key)}">ماهوش موثوق</button>
+      <button class="dbtn" data-act="reason" data-r="block_account" data-key="${esc(it.key)}">🚫 ما تورّينيش هذا المصدر</button>
+    </div>` : ''}
+    <p class="note">«عجبني» و«ماعجبنيش» وشحال تتفرج يبدلو الترتيب تاع الفيديوهات الجاية فورا.</p>`);
 }
-function openDomains() {
+async function openDomains() {
   const items = S.items[S.tab]; const c = {}; items.forEach((i) => (c[i.domain] = (c[i.domain] || 0) + 1));
   const opts = [['all', 'الكل', items.length], ...S.meta.domains.map(([k, n]) => [k, n, c[k] || 0]).filter((o) => o[2] > 0)];
-  openSheet(S.tab === 'news' ? 'مجالات الأخبار' : 'المجالات', `<div class="dgrid">${opts.map(([k, n, x]) => `<button class="dbtn ${k === S.domain ? 'on' : ''}" data-act="domain" data-d="${k}">${esc(n)} <small>${x}</small></button>`).join('')}</div>`);
+  let custom = []; try { custom = (await api('/api/domains')).custom || []; } catch {}
+  const ST = { searching: '⏳ قاعد يدوّر على مصادر…', loading: '⏳ لقينا مصادر، قاعد نجيب الفيديوهات…', done: '✓ جاهز', empty: 'ما لقيناش مصادر كافية', failed: '⚠ فشل البحث' };
+  const html = `<div class="dgrid">${opts.map(([k, n, x]) => `<button class="dbtn ${k === S.domain ? 'on' : ''}" data-act="domain" data-d="${k}">${esc(n)} <small>${x}</small></button>`).join('')}</div>
+    ${S.tab === 'videos' ? `<h3 style="font-size:15px;margin:18px 0 8px">+ إضافة مجال</h3>
+    <input id="nd-name" class="search-in" placeholder="مثلا: صناعة مواد التغليف" maxlength="80">
+    <input id="nd-kw" class="search-in" style="margin-top:8px" placeholder="كلمات إضافية بالإنجليزية (اختياري، فاصلة بيناتهم)">
+    <button class="btn red" style="margin-top:8px;width:100%" data-act="add-domain">زيد المجال ودوّر على مصادر</button>
+    <p class="note">النظام يدوّر في يوتيوب على قنوات حقيقية، يتأكد منها بالـRSS، ويزيد فيديوهاتها للصفحة الرئيسية. بلا تكلفة.</p>
+    ${custom.map((d) => `<div class="cdom"><div><b>${esc(d.name)}</b> <small>${ST[d.status] || esc(d.status)}${d.paused ? ' · موقوف' : ''}</small><div class="note">${(d.channels || []).length} مصدر مقبول · ${d.liveCount || 0} فيديو${(d.channels || []).length ? ' · ' + d.channels.slice(0, 4).map((x) => esc(x.name)).join('، ') : ''}</div></div>
+      <div class="nrow">${d.code.startsWith('u_') || d.code === 'ind' ? `<button class="pill" data-act="domain" data-d="${esc(d.code)}">فيديوهاتو برك</button><button class="pill" data-act="dom-act" data-a="refresh" data-d="${esc(d.code)}">حدّث المصادر</button><button class="pill" data-act="dom-act" data-a="${d.paused ? 'resume' : 'pause'}" data-d="${esc(d.code)}">${d.paused ? 'شغّل' : 'وقّف مؤقتا'}</button>${d.code.startsWith('u_') ? `<button class="pill" data-act="dom-act" data-a="delete" data-d="${esc(d.code)}">حذف</button>` : ''}` : ''}</div></div>`).join('')}` : ''}`;
+  openSheet(S.tab === 'news' ? 'مجالات الأخبار' : 'المجالات', html, 'domains');
+  clearInterval(S.timers.dom);
+  if (custom.some((d) => (d.status === 'searching' || d.status === 'loading'))) S.timers.dom = setInterval(async () => {
+    if (S.sheet !== 'domains') return clearInterval(S.timers.dom);
+    try { const cs = (await api('/api/domains')).custom || []; if (!cs.some((d) => (d.status === 'searching' || d.status === 'loading'))) { clearInterval(S.timers.dom); S.meta = await api('/api/meta'); S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n)); await loadFeeds(); toast('المجال واجد ✓'); renderAll(); openDomains(); } } catch {}
+  }, 4000);
+}
+async function openSmart() {
+  openSheet('ذكاء التوصيات', '<p class="note">نحسبو…</p>', 'smart');
+  let d; try { d = await api('/api/insights'); } catch { $('#sheet-body').innerHTML = '<p class="note">ما قدرتش نجيب المعطيات دركا.</p>'; return; }
+  const list = (a) => a && a.length ? a.map((x) => esc(x.name)).join('، ') : '—';
+  const sat = d.satisfaction || {};
+  const prio = d.priority || {};
+  $('#sheet-body').innerHTML = `
+    <div class="set"><div>رضاك على التوصيات<small>آخر 30 يوم: ${sat.likes || 0} عجبني · ${sat.dislikes || 0} ماعجبنيش · ${sat.completes || 0} كملتهم · ${sat.skips || 0} فوّتهم</small></div><b style="font-size:20px">${sat.rate == null ? '—' : Math.round(sat.rate * 100) + '%'}</b></div>
+    <h3 class="sh">المجالات لي تهمك (تطور الاهتمام)</h3>
+    <div class="note">آخر 24 ساعة: ${list(d.topDomains.day)}<br>هذا الأسبوع: ${list(d.topDomains.week)}<br>هذا الشهر: ${list(d.topDomains.month)}<br>على المدى الطويل: ${list(d.topDomains.long)}</div>
+    <h3 class="sh">الحسابات المفضلة</h3><div class="note">${list(d.favoriteChannels)}</div>
+    <h3 class="sh">الحسابات المحظورة</h3>${d.blocked.length ? d.blocked.map((b) => `<div class="set"><div>${esc((d.blockedNames || {})[b.channel] || b.name)}</div><button class="btn" data-act="unblock" data-c="${esc(b.channel)}">رفع الحظر</button></div>`).join('') : '<div class="note">—</div>'}
+    <h3 class="sh">مواضيع نقصتها</h3><div class="note">${(d.negativeTopics || []).length ? d.negativeTopics.map(esc).join('، ') : '—'}${(d.excludedTopics || []).map((t) => ` <button class="pill" data-act="incl" data-t="${esc(t)}">${esc(t)} ✕</button>`).join('')}</div>
+    <h3 class="sh">أسباب الرفض</h3><div class="note">${Object.entries(d.reasons || {}).map(([k, v]) => `${esc((REASONS.find((r) => r[0] === k) || [k, k === 'none' ? 'بلا سبب' : k])[1])}: ${v}`).join(' · ') || '—'}${d.shallowAversion ? `<br>رفضك للمحتوى السطحي: ${Math.round(d.shallowAversion * 100)}% (نعطيو وزن أكبر للعمق)` : ''}</div>
+    <h3 class="sh">الوضعية</h3><div class="nrow">${Object.entries(d.modes).map(([k, n]) => `<button class="pill ${d.mode === k ? 'on save' : ''}" data-act="mode" data-m="${k}">${esc(n)}</button>`).join('')}</div>
+    <h3 class="sh">أولويات المجالات</h3>${d.domains.map(([k, n]) => `<div class="set"><div>${esc(n)}</div><div class="nrow" style="margin:0"><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.max(-2, (prio[k] || 0) - 1)}">−</button><b style="min-width:26px;text-align:center">${prio[k] > 0 ? '+' : ''}${prio[k] || 0}</b><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.min(2, (prio[k] || 0) + 1)}">+</button></div></div>`).join('')}
+    <h3 class="sh">كيفاش نختارو</h3><p class="note">الترتيب: اهتمامك 30% · القيمة 25% · أهدافك 20% · المصداقية 15% · الحداثة 10%، ناقص عقوبات (سطحي، مكرر، مبالغة).<br>الخلطة: ${Math.round(d.weights.mix.matched * 100)}% مطابق · ${Math.round(d.weights.mix.related * 100)}% مرتبط · ${Math.round(d.weights.mix.discovery * 100)}% اكتشاف · ${Math.round(d.weights.mix.test * 100)}% تجربة.<br>النقاط: فكرة مشروع +30 · المزيد +25 · حفظ +20 · عجبني +15 · إعادة +8 · كمّلتو +5 · تفويت −3 · ماعجبنيش −20 · سطحي −25 · غير موثوق −40 · حظر = استبعاد.<br>الذاكرة: 24 ساعة، أسبوع، شهر، وطويلة المدى. المجالات الأساسية ما تتنساش بسبب اهتمام مؤقت.<br>التخزين: ${d.store === 'upstash' ? 'دائم (Upstash)' : 'محلي'} · ${d.totals.votes} تصويت · ${d.totals.signals} إشارة</p>
+    <button class="btn" style="width:100%;margin-top:8px;border-color:var(--red);color:var(--red)" data-act="reset">إعادة ضبط الخوارزمية</button>`;
 }
 function rowHTML(x, extra = '') {
   const yt = x.platform === 'youtube';
@@ -547,9 +608,9 @@ function openSettings() {
     <div class="set"><div>ترجمة عربية تلقائية<small>للفيديوهات لي عنوانها ماهوش بالعربية</small></div><label class="sw"><input type="checkbox" data-set="arDefault" ${S.settings.arDefault ? 'checked' : ''}><span></span></label></div>
     <div class="set"><div>مفتاح التصويت<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : 'ماهوش مسجل: «عجبني» ما تخدمش') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn red" data-act="set-key">دخّلو</button>') : ''}</div>
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
-    <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>قريب: المجالات لي تحبها، الحسابات، وإعادة الضبط</small></div></div>
+    <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v5</p>`, 'settings');
+    <p class="note">ريلزات v6</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
