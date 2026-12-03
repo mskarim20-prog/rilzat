@@ -48,3 +48,4 @@
 
 ## قواعد المحتوى
 فلتر السياسة/الرأي الديني والاستثناءات الاقتصادية: شوف [docs/content-rules.md](docs/content-rules.md).
+الدخول، المفتاح القديم `VOTE_KEY` وكيفاش تطفيه، والحمايات: شوف [docs/security.md](docs/security.md).

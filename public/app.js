@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v7 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v8 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -37,14 +37,14 @@ async function api(p, opt = {}, ms = 15000) {
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2000); }
 const ICON = {
-  like: '<svg viewBox="0 0 24 24"><path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"/></svg>',
-  dislike: '<svg viewBox="0 0 24 24"><path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"/></svg>',
-  cmt: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
-  save: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
-  share: '<svg viewBox="0 0 24 24"><path d="M14 4l7 7-7 7v-4c-6 0-9 2-11 6 1-6 4-11 11-12z"/></svg>',
-  fs: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>',
+  like: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"/></svg>',
+  dislike: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"/></svg>',
+  cmt: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
+  save: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4l7 7-7 7v-4c-6 0-9 2-11 6 1-6 4-11 11-12z"/></svg>',
+  fs: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>',
 };
 $('#play-ico').outerHTML = ICON.play.replace('<svg ', '<svg id="play-ico" ');
 
@@ -187,7 +187,7 @@ function slideHTML(it, i) {
     <button class="rb like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}"><span class="c">${ICON.like}</span><span>${likes || 'عجبني'}</span></button>
     <button class="rb dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}"><span class="c">${ICON.dislike}</span><span>ماعجبنيش</span></button>
     <button class="rb cmt" data-act="comments" aria-label="التعليقات"><span class="c">${ICON.cmt}</span><span>${cmts || 'تعليقات'}</span></button>
-    <button class="rb save ${saved ? 'on' : ''}" data-act="save" aria-label="حفظ"><span class="c">${ICON.save}</span><span>حفظ</span></button>
+    <button class="rb save ${saved ? 'on' : ''}" data-act="save" aria-label="حفظ" aria-pressed="${!!saved}"><span class="c">${ICON.save}</span><span>حفظ</span></button>
     <button class="rb share" data-act="share" aria-label="مشاركة"><span class="c">${ICON.share}</span><span>مشاركة</span></button>
     <a class="av" href="${esc(chanUrl(it))}" target="_blank" rel="noopener" aria-label="قناة ${esc(chan)}" style="background:hsl(${hue(chan)} 55% 38%)">${esc([...chan.replace(/^@/, '')][0] || '▶')}</a>
   </aside>
@@ -518,7 +518,7 @@ function toggleSave(it) {
   else { S.saved.unshift({ key: it.key, kind: it.kind, title: it.title, platform: it.platform, id: it.id, url: it.url, short: it.short, domain: it.domain, channel: it.channel || it.account || it.source, published: it.published, savedAt: new Date().toISOString() }); toast('تحفظ ✓'); signal('save', it); }
   LS.set('rilzat:saved', S.saved); syncSaved(it.key);
 }
-function syncSaved(key) { const on = S.saved.some((x) => x.key === key); $$(`[data-key="${CSS.escape(key)}"] [data-act="save"]`).forEach((b) => b.classList.toggle('on', on)); }
+function syncSaved(key) { const on = S.saved.some((x) => x.key === key); $$(`[data-key="${CSS.escape(key)}"] [data-act="save"]`).forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 function jumpTo(key) {
   const v = S.items.videos.find((x) => x.key === key);
   if (v) { if (S.tab !== 'videos') setTab('videos'); let i = S.list.findIndex((x) => x.key === key); if (i < 0) { S.domain = 'all'; updateBadges(); renderFeed(); i = S.list.findIndex((x) => x.key === key); } setTimeout(() => goTo(i, false), 60); return; }
@@ -638,7 +638,7 @@ function openSettings() {
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v7</p>`, 'settings');
+    <p class="note">ريلزات v8</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
@@ -651,10 +651,10 @@ function newsCard(it) {
     ${it.why ? `<div class="nwhy">علاش يهمك: ${esc(it.why)}</div>` : ''}
     <div class="nreason">ليش جبتلي هذا؟ ${esc(it.reason || '')} · ${esc(algiers(it.published))} (الجزائر)${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
     <div class="nrow">
-      <button class="pill like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-pressed="${it.myVote === 'like'}">${ICON.like} عجبني</button>
-      <button class="pill dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-pressed="${it.myVote === 'dislike'}">${ICON.dislike} ماعجبنيش</button>
-      <button class="pill save ${saved ? 'on' : ''}" data-act="save">${ICON.save} حفظ</button>
-      <button class="pill" data-act="share">${ICON.share}</button>
+      <button class="pill like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}">${ICON.like} عجبني</button>
+      <button class="pill dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}">${ICON.dislike} ماعجبنيش</button>
+      <button class="pill save ${saved ? 'on' : ''}" data-act="save" aria-label="حفظ" aria-pressed="${!!saved}">${ICON.save} حفظ</button>
+      <button class="pill" data-act="share" aria-label="مشاركة">${ICON.share}</button>
     </div></article>`;
 }
 function renderNews() {
