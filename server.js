@@ -247,17 +247,17 @@ async function refreshNews() {
 
 // ---------- API ----------
 const itemKey = (it) => (it.platform ? `${it.platform}:${it.id || it.url}` : `news:${it.url}`);
-function feed(tab, domain) {
+function feed(tab, domain, personal, owner) {
   let items;
   if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
   else {
     const soc = (social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` }));
     items = applyContentRules([...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc], 'video').kept;
   }
-  items = items.filter((i) => !D.isHidden(udomains, i)); // مجال مؤرشف أو مصدر مكتوم/محذوف
+  if (owner) items = items.filter((i) => !D.isHidden(udomains, i)); // مجال مؤرشف أو مصدر مكتوم/محذوف: أثر إعدادات المالك (جلسة) فقط
+  else items = items.filter((i) => !i.discovered); // مصادر الاكتشاف الخاصة ما تبانش للعموم
   if (domain && domain !== 'all') items = items.filter((i) => i.domain === domain);
   const listed = new Set(accounts.map((a) => a.channelId || a.account).filter(Boolean));
-  const personal = arguments[2]; // feed(tab, domain, personal)
   if (!personal) items = items.filter((i) => !i.domain || !String(i.domain).startsWith('u_'));
   const paused = personal ? udomains.list.filter((d) => d.paused).map((d) => d.code) : [];
   items = items.map((i) => (i.domain && i.domain.startsWith('u_') ? { ...i, domainName: domainName(i.domain) } : i));
@@ -275,15 +275,30 @@ async function persist(res, saver) {
   if (ok === false) { send(res, 503, { ok: false, error: 'store', persisted: false }); return false; }
   return true;
 }
-// تعديل المجالات مع تراجع في الذاكرة إذا فشل الحفظ (ما نخلوش حالة غير محفوظة تبان للمستخدم)
-async function mutateDomains(res, fn, after) {
-  const snap = JSON.stringify(udomains);
-  const r = fn();
-  if (!r || !r.ok) return send(res, (r && r.status) || 400, { ok: false, error: (r && r.error) || 'bad' });
-  if (!await persist(res, saveDomains)) { udomains = D.normalize(JSON.parse(snap)); return; }
-  if (after) after();
-  return send(res, 200, { ok: true, persisted: true });
+// معاملة واحدة: قراءة/تحقق/تعديل/حفظ/تأكيد متسلسلة (قفل واحد)، وإذا فشل الحفظ نرجّعو الذاكرة لنسخة ما قبل المعاملة
+// (وما نخلّيش المخزن البعيد نص نص). ما كاين لا لقطة قديمة تتراجع بعد تعديل ناجح لطلب آخر، ولا اكتشاف يتداخل.
+let txChain = Promise.resolve();
+const withLock = (fn) => { const p = txChain.then(fn, fn); txChain = p.catch(() => {}); return p; };
+const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] };
+async function txLocked(res, names, fn) {
+  const snap = Object.fromEntries(names.map((n) => [n, JSON.stringify(TX[n][0]())]));
+  const rollback = () => names.forEach((n) => TX[n][1](JSON.parse(snap[n])));
+  let r;
+  try { r = fn(); } catch (e) { rollback(); throw e; }
+  if (!r || !r.ok) { rollback(); return send(res, (r && r.status) || 400, { ok: false, error: (r && r.error) || 'bad', ...((r && r.extra) || {}) }); }
+  if (store.remote && !stateReady) { rollback(); return send(res, 503, { ok: false, error: 'store', persisted: false }); }
+  const results = [];
+  for (const n of names) results.push(await TX[n][2]());
+  if (results.some((x) => x === false)) {
+    rollback();
+    for (let i = 0; i < names.length; i++) if (results[i] !== false) { try { await TX[names[i]][2](); } catch {} } // رجّع النسخة القديمة للي تسجلو
+    return send(res, 503, { ok: false, error: 'store', persisted: false });
+  }
+  if (r.after) { try { r.after(); } catch (e) { console.error('[tx] after', e.message); } }
+  return send(res, r.http || 200, typeof r.body === 'function' ? r.body() : (r.body || { ok: true, persisted: true }));
 }
+const tx = (res, names, fn) => withLock(() => txLocked(res, names, fn));
+const mutateDomains = (res, fn, after) => tx(res, ['domains'], () => { const r = fn(); return r && r.ok && after ? { ...r, after } : r; });
 let SEC = {};
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   res.writeHead(code, { ...SEC, 'content-type': type, 'cache-control': 'no-store', ...extra });
@@ -315,11 +330,11 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/me') return send(res, 200, { authed: !!me, via: me || null, login: auth.loginEnabled(), store: store.remote ? 'upstash' : 'file' });
     if (u.pathname === '/api/budget') { if (!canSettings) return send(res, 403, { error: 'auth' }); return send(res, 200, await budget.status()); }
     if (u.pathname === '/api/meta') {
-      const publicDomains = D.all(DOMAINS, { list: [], settings: udomains.settings, order: udomains.order }).filter((x) => !x.archived).map((x) => [x.code, x.name]);
+      const publicDomains = DOMAINS.slice(); // العموم: القائمة الأصلية دايما (إعدادات المالك ما تأثرش)
       const domains = canSettings ? activeDomains() : publicDomains;
       return send(res, 200, { domains, store: store.remote ? 'upstash' : 'local', videosAt: cache.videosAt, newsAt: cache.newsAt, liveComments: !!YT_KEY, votesNeedKey: auth.needed(), login: auth.loginEnabled(), authed: me === 'session', via: me || null, counts: { videos: cache.videos.length + (social.items || []).length, news: cache.news.length, videoErrors: (cache.videoErrors || []).length, newsErrors: (cache.newsErrors || []).length, blockedChannels: Object.keys(cache.blockedChannels || {}).length } });
     }
-    if (u.pathname === '/api/feed') { const personal = canVote; const out = feed(u.searchParams.get('tab') || 'videos', u.searchParams.get('domain'), personal); return send(res, 200, personal ? out : out.map((x) => ({ ...x, myVote: null }))); }
+    if (u.pathname === '/api/feed') { const personal = canVote; const out = feed(u.searchParams.get('tab') || 'videos', u.searchParams.get('domain'), personal, canSettings); return send(res, 200, personal ? out : out.map((x) => ({ ...x, myVote: null }))); }
     if (u.pathname === '/api/stats') {
       const id = u.searchParams.get('id');
       if (YT_KEY) { const s = await ytApiStats([id]); if (s[id]) return send(res, 200, s[id]); }
@@ -338,16 +353,18 @@ const server = http.createServer(async (req, res) => {
       if (!['like', 'dislike', 'clear'].includes(b.vote) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
       const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` }))];
       const it = all.find((x) => x.key === b.key);
-      feedback.votes = feedback.votes.filter((v) => v.key !== b.key);
-      if (b.vote !== 'clear' && it) {
-        const REASONS = ['topic', 'shallow', 'known', 'creator', 'long', 'unreliable', 'dup', 'goals', 'block_account'];
-        const rec = { key: b.key, vote: b.vote, ts: Date.now(), ...(b.vote === 'dislike' && REASONS.includes(b.reason) ? { reason: b.reason } : {}), kind: it.kind, domain: it.domain, channel: it.channelId || it.account || it.source, channelName: it.channel || it.account || it.source, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
-        feedback.votes.push(rec);
-        if (rec.reason === 'block_account' && canSettings && rec.channel && !prefs.blocked.includes(rec.channel)) { prefs.blocked.push(rec.channel); prefs.blockedNames = { ...(prefs.blockedNames || {}), [rec.channel]: rec.channelName }; if (!await persist(res, savePrefs)) return; }
-        try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, at: new Date().toISOString() }) + '\n'); } catch {}
-      }
-      if (!await persist(res, saveFeedback)) return;
-      return send(res, 200, { ok: true, votes: feedback.votes.length, persisted: true });
+      const REASONS = ['topic', 'shallow', 'known', 'creator', 'long', 'unreliable', 'dup', 'goals', 'block_account'];
+      const blocking = b.vote === 'dislike' && b.reason === 'block_account' && canSettings;
+      let rec = null;
+      return tx(res, blocking ? ['feedback', 'prefs'] : ['feedback'], () => {
+        feedback.votes = feedback.votes.filter((v) => v.key !== b.key);
+        if (b.vote !== 'clear' && it) {
+          rec = { key: b.key, vote: b.vote, ts: Date.now(), ...(b.vote === 'dislike' && REASONS.includes(b.reason) ? { reason: b.reason } : {}), kind: it.kind, domain: it.domain, channel: it.channelId || it.account || it.source, channelName: it.channel || it.account || it.source, short: !!it.short, title: it.title, tokens: rank.tokens(it.title), depth: rank.features(it).depth };
+          feedback.votes.push(rec);
+          if (rec.reason === 'block_account' && canSettings && rec.channel && !prefs.blocked.includes(rec.channel)) { prefs.blocked.push(rec.channel); prefs.blockedNames = { ...(prefs.blockedNames || {}), [rec.channel]: rec.channelName }; }
+        }
+        return { ok: true, body: () => ({ ok: true, votes: feedback.votes.length, persisted: true }), after: () => { if (rec) { try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, at: new Date().toISOString() }) + '\n'); } catch {} } } };
+      });
     }
     if (u.pathname === '/api/signal' && req.method === 'POST') {
       if (!canVote) return send(res, 403, { error: 'vote key' });
@@ -356,41 +373,43 @@ const server = http.createServer(async (req, res) => {
       const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key);
       if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
       const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
-      // آخر إشارة من كل نوع لكل فيديو (watch/skip/complete يتبدلو بيناتهم)؛ unsave ينحّي save
-      const VIEW = ['watch', 'skip', 'complete'];
-      signals.items = signals.items.filter((x) => !(x.key === b.key && (x.type === b.type || (VIEW.includes(x.type) && VIEW.includes(b.type)) || (b.type === 'unsave' && x.type === 'save'))));
-      if (b.type !== 'unsave') signals.items.push(rec);
-      signals.items = signals.items.slice(-3000);
-      if (!await persist(res, saveSignals)) return;
-      try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, signal: true, at: new Date().toISOString() }) + '\n'); } catch {}
-      return send(res, 200, { ok: true, persisted: true });
+      return tx(res, ['signals'], () => {
+        // آخر إشارة من كل نوع لكل فيديو (watch/skip/complete يتبدلو بيناتهم)؛ unsave ينحّي save
+        const VIEW = ['watch', 'skip', 'complete'];
+        signals.items = signals.items.filter((x) => !(x.key === b.key && (x.type === b.type || (VIEW.includes(x.type) && VIEW.includes(b.type)) || (b.type === 'unsave' && x.type === 'save'))));
+        if (b.type !== 'unsave') signals.items.push(rec);
+        signals.items = signals.items.slice(-3000);
+        return { ok: true, body: { ok: true, persisted: true }, after: () => { try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, signal: true, at: new Date().toISOString() }) + '\n'); } catch {} } };
+      });
     }
     if (u.pathname === '/api/insights') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, { ...rank.insights(feedback.votes, signals.items, { ...prefs, domainNames: Object.fromEntries(allDomains()) }, cache.videos, Date.now()), domains: allDomains(), blockedNames: prefs.blockedNames || {}, store: store.remote ? 'upstash' : 'local' });
     if (u.pathname === '/api/prefs') {
       if (req.method !== 'POST') return canSettings ? send(res, 200, prefs) : send(res, 403, { error: 'auth' });
       if (!canSettings) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
-      if (b.priority && typeof b.priority === 'object') for (const [d, v] of Object.entries(b.priority)) { if (typeof v !== 'number' || !Number.isFinite(v)) return send(res, 400, { error: 'priority' }); prefs.priority[d] = Math.max(-2, Math.min(2, Math.round(v))); }
-      if (typeof b.mode === 'string' && rank.MODES[b.mode]) prefs.mode = b.mode;
-      if (b.unblock) prefs.blocked = prefs.blocked.filter((c) => c !== b.unblock);
-      if (b.block && !prefs.blocked.includes(b.block)) prefs.blocked.push(b.block);
-      if (b.unblock) feedback.votes = feedback.votes.filter((v) => !(v.reason === 'block_account' && v.channel === b.unblock));
-      if (b.excludeTopic) { const t = rank.tokens(b.excludeTopic)[0]; if (t && !prefs.excludedTopics.includes(t)) prefs.excludedTopics.push(t); }
-      if (b.includeTopic) prefs.excludedTopics = prefs.excludedTopics.filter((t) => t !== b.includeTopic);
-      if (b.mix && typeof b.mix === 'object') { const m = {}; for (const k of ['matched', 'related', 'discovery', 'test']) if (b.mix[k] != null) { const n = Number(b.mix[k]); if (!Number.isFinite(n)) return send(res, 400, { error: 'mix' }); m[k] = Math.max(0, Math.min(1, n)); } const sum = Object.values({ ...rank.MIX, ...m }).reduce((a, c) => a + c, 0); if (sum > 0.95 && sum < 1.05) prefs.mix = m; }
-      if (!await persist(res, savePrefs)) return; if (b.unblock && !await persist(res, saveFeedback)) return;
-      return send(res, 200, prefs);
+      return tx(res, b.unblock ? ['prefs', 'feedback'] : ['prefs'], () => {
+        if (b.priority && typeof b.priority === 'object') for (const [d, v] of Object.entries(b.priority)) { if (typeof v !== 'number' || !Number.isFinite(v)) return { ok: false, status: 400, error: 'priority' }; prefs.priority[d] = Math.max(-2, Math.min(2, Math.round(v))); }
+        if (typeof b.mode === 'string' && rank.MODES[b.mode]) prefs.mode = b.mode;
+        if (b.unblock) prefs.blocked = prefs.blocked.filter((c) => c !== b.unblock);
+        if (b.block && !prefs.blocked.includes(b.block)) prefs.blocked.push(b.block);
+        if (b.unblock) feedback.votes = feedback.votes.filter((v) => !(v.reason === 'block_account' && v.channel === b.unblock));
+        if (b.excludeTopic) { const t = rank.tokens(b.excludeTopic)[0]; if (t && !prefs.excludedTopics.includes(t)) prefs.excludedTopics.push(t); }
+        if (b.includeTopic) prefs.excludedTopics = prefs.excludedTopics.filter((t) => t !== b.includeTopic);
+        if (b.mix && typeof b.mix === 'object') { const m = {}; for (const k of ['matched', 'related', 'discovery', 'test']) if (b.mix[k] != null) { const n = Number(b.mix[k]); if (!Number.isFinite(n)) return { ok: false, status: 400, error: 'mix' }; m[k] = Math.max(0, Math.min(1, n)); } const sum = Object.values({ ...rank.MIX, ...m }).reduce((a, c) => a + c, 0); if (sum > 0.95 && sum < 1.05) prefs.mix = m; }
+        return { ok: true, body: () => prefs };
+      });
     }
     if (u.pathname === '/api/reset' && req.method === 'POST') { // إعادة ضبط الخوارزمية (مع نسخة احتياطية)
       if (!canSettings) return send(res, 403, { error: 'vote key' });
-      const ts = Date.now();
-      const snap = { feedback, signals, prefs };
-      const bak = await store.save('backup:' + ts, { feedback, signals, prefs, at: new Date(ts).toISOString() });
-      if (bak === false) return send(res, 503, { ok: false, error: 'backup', persisted: false });
-      feedback = { votes: [] }; signals = { items: [] }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
-      const saved = await Promise.all([saveFeedback(), saveSignals(), savePrefs()]);
-      if (saved.some((x) => x === false)) { feedback = snap.feedback; signals = snap.signals; prefs = snap.prefs; return send(res, 503, { ok: false, error: 'store', persisted: false }); }
-      return send(res, 200, { ok: true, backup: 'backup:' + ts, persisted: true });
+      return withLock(async () => {
+        const ts = Date.now();
+        const bak = await store.save('backup:' + ts, { feedback, signals, prefs, at: new Date(ts).toISOString() });
+        if (bak === false) return send(res, 503, { ok: false, error: 'backup', persisted: false });
+        return txLocked(res, ['feedback', 'signals', 'prefs'], () => {
+          feedback = { votes: [] }; signals = { items: [] }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
+          return { ok: true, body: { ok: true, backup: 'backup:' + ts, persisted: true } };
+        });
+      });
     }
     if (u.pathname === '/api/domains') {
       if (req.method !== 'POST') {
@@ -404,19 +423,21 @@ const server = http.createServer(async (req, res) => {
         if (b.code && !validDomainCode(b.code)) return send(res, 400, { error: 'code' });
         const keywords = b.keywords ? cleanKeywords(b.keywords) : [];
         if (b.keywords && keywords == null) return send(res, 400, { error: 'keywords' });
-        let d = udomains.list.find((x) => x.code === b.code || (b.name && x.name === String(b.name).trim()));
-        if (d && (discovering.has(d.code) || d.status === 'searching')) return send(res, 409, { error: 'busy' });
-        if (d && (udomains.settings[d.code] || {}).archived) return send(res, 409, { error: 'archived' });
-        if (!d) {
-          const name = String(b.name || '').trim().slice(0, 80); if (name.length < 2) return send(res, 400, { error: 'name' });
-          if (checkRules(name, 'video').hide) return send(res, 400, { error: 'rules', message: 'المجال هذا يخالف القواعد (ربا/سياسة/وعود ربح…)' });
-          const code = b.code && DOMAINS.some(([c]) => c === b.code) ? b.code : 'u_' + Date.now().toString(36);
-          d = { code, name: b.code ? domainName(b.code) : name, keywords, status: 'searching', channels: [], videos: [], paused: false, createdAt: new Date().toISOString() };
-          udomains.list.push(d);
-        } else { d.status = 'searching'; if (b.keywords) d.keywords = keywords; }
-        if (!await persist(res, saveDomains)) return;
-        runDiscovery(d.code, b.name || d.name);
-        return send(res, 202, { ok: true, code: d.code, status: d.status, persisted: true });
+        let code = null; let nm = null;
+        return tx(res, ['domains'], () => {
+          let d = udomains.list.find((x) => x.code === b.code || (b.name && x.name === String(b.name).trim()));
+          if (d && (discovering.has(d.code) || d.status === 'searching')) return { ok: false, status: 409, error: 'busy' };
+          if (d && (udomains.settings[d.code] || {}).archived) return { ok: false, status: 409, error: 'archived' };
+          if (!d) {
+            const name = String(b.name || '').trim().slice(0, 80); if (name.length < 2) return { ok: false, status: 400, error: 'name' };
+            if (checkRules(name, 'video').hide) return { ok: false, status: 400, error: 'rules', extra: { message: 'المجال هذا يخالف القواعد (ربا/سياسة/وعود ربح…)' } };
+            const c = b.code && DOMAINS.some(([x]) => x === b.code) ? b.code : 'u_' + Date.now().toString(36);
+            d = { code: c, name: b.code ? domainName(b.code) : name, keywords, status: 'searching', channels: [], videos: [], paused: false, createdAt: new Date().toISOString() };
+            udomains.list.push(d);
+          } else { d.status = 'searching'; if (b.keywords) d.keywords = keywords; }
+          code = d.code; nm = b.name || d.name;
+          return { ok: true, http: 202, body: () => ({ ok: true, code, status: 'searching', persisted: true }), after: () => runDiscovery(code, nm) };
+        });
       }
       if (b.action === 'reorder') return mutateDomains(res, () => D.reorder(DOMAINS, udomains, b.order));
       if (b.code && !validDomainCode(b.code)) return send(res, 400, { error: 'code' });
@@ -463,26 +484,36 @@ const server = http.createServer(async (req, res) => {
 });
 
 // اكتشاف مصادر المجال في الخلفية، ومن بعد نحدّثو الفيديوهات باش يوصل المحتوى للصفحة الرئيسية
+// seam للاختبارات فقط: DISCOVER_FIXTURE (مع DISABLE_REFRESH) يعوّض البحث في يوتيوب بملف JSON محلي
+const runDiscover = (name, kw) => (process.env.DISABLE_REFRESH && process.env.DISCOVER_FIXTURE
+  ? Promise.resolve(JSON.parse(fs.readFileSync(process.env.DISCOVER_FIXTURE, 'utf8')))
+  : discover(name, kw));
 async function runDiscovery(code, name) {
   if (discovering.has(code)) return;
   discovering.add(code);
+  const find = () => udomains.list.find((x) => x.code === code);
+  const save = async () => { if (find()) { const ok = await saveDomains(); if (ok === false) console.error('[domain] save failed', code); } };
   try {
-    let d = udomains.list.find((x) => x.code === code); if (!d) return;
-    try {
-      const r = await discover(name, d.keywords || []);
-      d = udomains.list.find((x) => x.code === code); if (!d) return; // تنحّى أثناء البحث
+    const d0 = find(); if (!d0) return;
+    let r = null; let err = null;
+    try { r = await runDiscover(name, d0.keywords || []); } catch (e) { err = e; }
+    // كل تعديل على المجالات + حفظو داخل نفس القفل تاع المعاملات (ما يتداخلش مع طلبات المالك)
+    let found = 0; let paused = false;
+    await withLock(async () => {
+      const d = find(); if (!d) return; // تنحّى أثناء البحث
+      if (err) { d.status = 'failed'; d.errors = [String(err.message || err)]; await save(); return; }
       const ok = (t) => !checkRules(t || '', 'video').hide;
       d.channels = r.accepted.filter((c) => ok(c.name)); d.videos = r.videos.filter((v) => ok(v.title)).map((v) => ({ id: v.id, title: v.title, channel: v.channel, channelId: v.channelId, duration: v.duration, published: v.published, views: v.views }));
-      d.queries = r.queries; d.candidates = r.candidates; d.errors = r.errors; const found = d.channels.length || d.videos.length; d.status = found ? 'loading' : 'empty'; d.updatedAt = r.at;
-      if (d.paused) { d.status = found ? 'done' : 'empty'; }
-      else if (found) {
-        try { await refreshVideos(); d = udomains.list.find((x) => x.code === code); if (d) d.status = 'done'; }
-        catch (e) { console.error('refresh after discovery', e.message); d = udomains.list.find((x) => x.code === code); if (d) { d.status = 'failed'; d.errors = [...(d.errors || []), 'refresh failed']; } }
-      }
-    } catch (e) { d = udomains.list.find((x) => x.code === code); if (d) { d.status = 'failed'; d.errors = [String(e.message || e)]; } }
-    if (udomains.list.find((x) => x.code === code)) await saveDomains();
-    d = udomains.list.find((x) => x.code === code);
-    if (d) console.log(`[domain] ${code} ${d.status} channels=${(d.channels || []).length} videos=${(d.videos || []).length}`);
+      d.queries = r.queries; d.candidates = r.candidates; d.errors = r.errors; found = d.channels.length || d.videos.length; d.status = found ? 'loading' : 'empty'; d.updatedAt = r.at;
+      paused = !!d.paused; if (paused) d.status = found ? 'done' : 'empty';
+      await save();
+    });
+    if (!err && found && !paused) {
+      let failed = false;
+      if (!process.env.DISABLE_REFRESH) { try { await refreshVideos(); } catch (e) { console.error('refresh after discovery', e.message); failed = true; } }
+      await withLock(async () => { const d = find(); if (!d) return; if (failed) { d.status = 'failed'; d.errors = [...(d.errors || []), 'refresh failed']; } else d.status = 'done'; await save(); });
+    }
+    const d = find(); if (d) console.log(`[domain] ${code} ${d.status} channels=${(d.channels || []).length} videos=${(d.videos || []).length}`);
   } finally { discovering.delete(code); }
 }
 async function refreshAll() { await Promise.allSettled([refreshVideos(), refreshNews()]); }
