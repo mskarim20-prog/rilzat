@@ -46,6 +46,9 @@
 - `npm test` للاختبارات، `npm run backup -- --env <ملف> --prefix rilzat:` للنسخة الاحتياطية.
 - التفاصيل: `docs/phase0-report.md`، المواصفات: `docs/SPEC.md`.
 
+## إدارة المجالات والمصادر (P1)
+من شاشة «المجالات» ⇒ «⚙ إدارة المجالات والمصادر» (بعد الدخول بكلمة السر): ترتيب، تعديل الاسم، أرشفة/استرجاع، وكتم/حذف/استرجاع مصادر كل مجال. API: `POST /api/domains` (`edit`/`reorder`/`archive`/`restore`) و`GET|POST /api/sources`، كلها جلسة فقط. `DISABLE_REFRESH=1` يوقف التحديث من الشبكة (للاختبارات).
+
 ## قواعد المحتوى
 فلتر السياسة/الرأي الديني والاستثناءات الاقتصادية: شوف [docs/content-rules.md](docs/content-rules.md).
 الدخول، المفتاح القديم `VOTE_KEY` وكيفاش تطفيه، والحمايات: شوف [docs/security.md](docs/security.md).
