@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v17 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v18 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -212,7 +212,7 @@ function slideHTML(it, i) {
     <div class="tags" dir="auto">${hashtags(it).map(esc).join(' ')}</div>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
     ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
-    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button></div>
+    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button>${it.value ? `<span class="vchip v-${esc(it.value.grade)}" aria-label="قيمة المحتوى ${+it.value.score} من 100">قيمة ${+it.value.score}</span>` : ''}</div>
     <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}</span>` : ''}</div>
   </div>
   ${yt ? `<div class="ctrl">
@@ -598,6 +598,7 @@ function openWhy(it) {
   const st = it.stats || {};
   openSheet('ليش جبتلي هذا؟', `<p style="font-size:16px;font-weight:700;line-height:1.7">${esc(it.reason || 'من الحسابات لي تتبعهم')}</p>
     ${it.why ? `<p class="note">علاش يفيدك: ${esc(it.why)}</p>` : ''}
+    ${it.value ? `<div class="set"><div>قيمة المحتوى: <b>${+it.value.score}/100</b><small>${(it.value.reasons || []).map((r) => `${esc(r.text)} ${r.pts > 0 ? '+' : '−'}${Math.abs(+r.pts)}`).join(' · ')}</small></div></div><p class="note">قيمة المحتوى محسوبة بقواعد ثابتة من العنوان والوصف والمدة والمصدر، ماشي من عدد المشاهدات ولا من ذوقك.</p>` : ''}
     <p class="note">المجال: ${esc(DOM_AR[it.domain] || '—')} · ${esc(it.channel || it.account || it.source || '')}${it.curated ? ' · مختار ومراجَع' : ''}</p>
     ${st.asOf ? `<p class="note">الأرقام من ${st.source && st.source.includes('api') ? 'YouTube API' : 'يوتيوب (RSS، ماشي لحظية)'} · ${esc(algiers(st.asOf))} (الجزائر)</p>` : ''}
     ${it.explain ? `<div class="bars">${[['interest', 'اهتمامك', 30], ['value', 'القيمة', 25], ['goals', 'أهدافك', 20], ['cred', 'المصداقية', 15], ['fresh', 'الحداثة', 10]].map(([k, n, w]) => `<div class="bar"><span>${n} <small>${w}%</small></span><i><b style="width:${Math.round((it.explain[k] || 0) * 100)}%"></b></i></div>`).join('')}</div>
@@ -887,7 +888,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v17</p>`, 'settings');
+    <p class="note">ريلزات v18</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

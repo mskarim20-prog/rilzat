@@ -7,7 +7,7 @@ const now = Date.now();
 const mk = (key, title, ch, duration) => ({ key, title, domain: 'bus', kind: 'video', channelId: ch, channel: ch, duration, curated: true, published: new Date(now - 864e5).toISOString() });
 const shallowVotes = (depth) => [1, 2, 3, 4].map((i) => ({ key: 'rej' + i, vote: 'dislike', reason: 'shallow', ts: now - 1000 * i, domain: 'bus', channel: 'chR' + i, short: true, title: 'zzq' + i + ' wxv' + i, tokens: ['zzq' + i, 'wxv' + i], ...(depth == null ? {} : { depth }) }));
 const shallowPenalty = (out, key) => (out.find((x) => x.key === key).explain.penalties.shallow) || 0;
-const items = () => [{ ...mk('mid', 'alpha beta gamma delta', 'chA', 100), why: 'x' }, mk('deep', 'epsilon zeta eta theta', 'chB', 3000), mk('low', 'iota kappa lambda mu', 'chC', 100)];
+const items = () => [{ ...mk('mid', 'tutorial lesson alpha beta gamma', 'chA', 100), why: 'x' }, mk('deep', 'guide epsilon zeta eta theta', 'chB', 3000), mk('low', 'iota kappa lambda mu', 'chC', 100)];
 
 test('shallow penalty threshold is relative to the depth of what was rejected', () => {
   const f = rank.features(items()[0]).depth; // deeper than the old fixed 0.7 cutoff
