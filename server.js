@@ -7,6 +7,7 @@ const { URL } = require('url');
 const rank = require('./lib/rank');
 const { createStore } = require('./lib/store');
 const { discover } = require('./lib/discover');
+const rules = require('./lib/rules');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8787);
@@ -51,6 +52,7 @@ let accounts = readJSON('data/accounts.json', []);
 let seed = readJSON('data/seed.json', { videos: [], news: [] });
 let social = readJSON('data/social.json', { items: [] });
 let blocklist = readJSON('config/blocklist.json', { hide: {}, label: {}, excludeIds: [] });
+let compiledRules = rules.load(blocklist);
 let cache = stateRead('cache.json', { videos: [], news: [], videosAt: null, newsAt: null, errors: [] });
 // الحالة الشخصية (تتحمّل من store قبل ما يبدا السرفر): تصويتات، إشارات، تفضيلات، مجالات مضافة
 let feedback = { votes: [] };
@@ -96,6 +98,8 @@ const VIDEO_ONLY = new Set(['school_exam', 'ads_low_value']);
 function checkRules(text, kind, id) {
   const t = lc(text);
   if (id && (blocklist.excludeIds || []).includes(id)) return { hide: 'excluded' };
+  const pol = rules.politicalHit(text, compiledRules);
+  if (pol) return { hide: pol.cat, hit: pol.hit };
   for (const [cat, words] of Object.entries(blocklist.hide || {})) {
     if (kind === 'news' && VIDEO_ONLY.has(cat)) continue;
     if (words.some((w) => t.includes(lc(w)))) return { hide: cat };
@@ -104,6 +108,18 @@ function checkRules(text, kind, id) {
   const labels = [];
   for (const [cat, v] of Object.entries(blocklist.label || {})) if (v.words.some((w) => t.includes(lc(w)))) labels.push({ cat, text: v.text });
   return { labels };
+}
+function applyContentRules(items, kind) {
+  const polCh = kind === 'news' ? {} : rules.politicalChannels(items, compiledRules);
+  const kept = [], hidden = [];
+  for (const it of items) {
+    const r = checkRules(`${it.title || ''} ${it.description || ''}`, kind, it.id);
+    if (r.hide) { hidden.push({ it, reason: r.hide, hit: r.hit }); continue; }
+    const ch = it.channelId || it.account;
+    if (kind !== 'news' && ch && polCh[ch]) { hidden.push({ it, reason: 'political_channel', hit: polCh[ch].name }); continue; }
+    kept.push({ ...it, labels: it.labels || r.labels || [] });
+  }
+  return { kept, hidden, blockedChannels: polCh };
 }
 const primaryDomain = {};
 for (const a of accounts) if (a.platform === 'youtube' && !primaryDomain[a.channelId]) primaryDomain[a.channelId] = a.domain;
@@ -156,19 +172,18 @@ async function refreshVideos() {
   });
   // فيديوهات البحث تاع المجالات المضافة (حتى القديمة لي فيها قيمة)
   for (const d of udomains.list) { if (d.paused) continue; for (const v of d.videos || []) if (!byId.has(v.id)) byId.set(v.id, { platform: 'youtube', id: v.id, title: v.title, channel: v.channel, channelId: v.channelId, published: v.published || d.createdAt, duration: v.duration || undefined, short: (v.duration || 999) <= 60, description: '', domain: d.code, discovered: true, stats: { views: v.views, likes: null, comments: null, asOf: d.updatedAt || d.createdAt, source: 'youtube-search' } }); }
-  const list = [];
+  const raw = [];
   for (const s of seed.videos) { // المختارة يدويا: نحدثو الأرقام من RSS بلا ما نمسحو التعليقات
     const live = byId.get(s.id);
     const stats = live ? { ...s.stats, views: live.stats.views ?? s.stats.views, likes: live.stats.likes ?? s.stats.likes, asOf: live.stats.asOf, source: 'rss + yt-dlp' } : s.stats;
-    list.push({ ...s, stats, short: live ? live.short : s.short });
+    raw.push({ ...s, stats, short: live ? live.short : s.short });
     byId.delete(s.id);
   }
-  for (const v of byId.values()) {
-    const r = checkRules(v.title + ' ' + v.description, 'video', v.id);
-    if (r.hide) continue;
-    list.push({ ...v, labels: r.labels, curated: false });
-  }
-  for (const v of list) { if (!v.labels) v.labels = checkRules(v.title, 'video').labels || []; }
+  for (const v of byId.values()) raw.push({ ...v, curated: false });
+  const passed = applyContentRules(raw, 'video');
+  const list = passed.kept;
+  cache.blockedChannels = passed.blockedChannels;
+  if (passed.hidden.length) console.log(`[rules] videos hidden ${passed.hidden.length} · channels blocked ${Object.keys(passed.blockedChannels).length}`);
   const api = await ytApiStats(list.map((v) => v.id)).catch((e) => { errors.push('api: ' + e.message); return {}; });
   for (const v of list) if (api[v.id]) { v.stats = api[v.id]; v.duration = api[v.id].duration; }
   cache.videos = list; cache.videosAt = new Date().toISOString(); cache.videoErrors = errors;
@@ -197,21 +212,22 @@ async function refreshNews() {
   const norm = (t) => lc(t).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 60);
   const seenT = new Set(seed.news.map((n) => norm(n.title)));
   const per = {};
-  const list = seed.news.map((n) => ({ ...n, labels: checkRules(n.title, 'news').labels || [] }));
+  const raw = seed.news.map((n) => ({ ...n }));
   res.forEach((r, i) => {
     if (!Array.isArray(r)) { errors.push(`${jobs[i][0]}/${jobs[i][2]}: ${r && r.error}`); return; }
     for (const n of r) {
       if (Date.parse(n.published) < since) continue;
       const key = norm(n.title);
       if (seenT.has(key)) continue;
-      const rr = checkRules(n.title + ' ' + n.source, 'news');
-      if (rr.hide) continue;
       per[n.domain] = (per[n.domain] || 0) + 1;
       if (per[n.domain] > 8) continue;
       seenT.add(key);
-      list.push({ ...n, labels: rr.labels });
+      raw.push({ ...n });
     }
   });
+  const passed = applyContentRules(raw, 'news');
+  const list = passed.kept;
+  if (passed.hidden.length) console.log(`[rules] news hidden ${passed.hidden.length}`);
   cache.news = list; cache.newsAt = new Date().toISOString(); cache.newsErrors = errors;
   stateWrite('cache.json', cache);
   console.log(`[news] ${list.length} (errors ${errors.length})`);
@@ -221,10 +237,10 @@ async function refreshNews() {
 const itemKey = (it) => (it.platform ? `${it.platform}:${it.id || it.url}` : `news:${it.url}`);
 function feed(tab, domain) {
   let items;
-  if (tab === 'news') items = cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) }));
+  if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
   else {
-    const soc = (social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}`, labels: checkRules(s.title || '', 'video').labels || [] }));
-    items = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc];
+    const soc = (social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` }));
+    items = applyContentRules([...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc], 'video').kept;
   }
   if (domain && domain !== 'all') items = items.filter((i) => i.domain === domain);
   const listed = new Set(accounts.map((a) => a.channelId || a.account).filter(Boolean));
@@ -373,5 +389,5 @@ loadState().catch((e) => console.error('[state] load', e.message)).finally(() =>
   refreshAll();
   setInterval(refreshAll, REFRESH_MIN * 60e3);
   fs.watch(path.join(ROOT, 'data'), (ev, f) => { if (f === 'social.json') social = readJSON('data/social.json', { items: [] }); if (f === 'seed.json') seed = readJSON('data/seed.json', seed); });
-  fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); });
+  fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); compiledRules = rules.load(blocklist); });
 }));
