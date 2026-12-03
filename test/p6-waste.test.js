@@ -33,4 +33,5 @@ test('waste: UI wiring (loaded before app.js, cached by SW, once per session, â‰
   assert.ok(html.indexOf('/waste.js?v=') > 0 && html.indexOf('/waste.js?v=') < html.indexOf('/app.js?v='));
   assert.ok(/'\/waste\.js\?v=\d+'/.test(sw));
   assert.ok(/S\._wasteShown/.test(app) && /ms < 5000/.test(app) && /waste-go/.test(app) && /waste-no/.test(app));
+  assert.ok(/aria-describedby', 'waste-msg'/.test(app) && /waste-go\]'\)\.focus/.test(app) && /Escape/.test(app) && /function wasteClose/.test(app), 'a11y: focus moves in, Escape closes, focus restored');
 });

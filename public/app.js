@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v16 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v17 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -105,10 +105,14 @@ function wasteCheck(it, ms) {
   S._hist = (S._hist || []).concat([it]).slice(-5);
   const why = Waste.check(S._hist); if (!why) return;
   S._wasteShown = true;
-  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'اقتراح');
-  el.innerHTML = `<p>${why === 'channel' ? 'شفت 3 فيديوهات متتالية من نفس الحساب.' : 'شفت 3 فيديوهات متتالية في نفس الموضوع.'} نبدّلو لحاجة مختلفة؟</p><div class="nrow"><button class="pill on save" data-act="waste-go">إيه، بدّل</button><button class="pill" data-act="waste-no">عادي، كمّل</button></div>`;
+  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-label', 'اقتراح'); el.setAttribute('aria-describedby', 'waste-msg');
+  S._wasteFocus = document.activeElement;
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { el.querySelector('[data-act=waste-no]').click(); } });
+  el.innerHTML = `<p id="waste-msg">${why === 'channel' ? 'شفت 3 فيديوهات متتالية من نفس الحساب.' : 'شفت 3 فيديوهات متتالية في نفس الموضوع.'} نبدّلو لحاجة مختلفة؟</p><div class="nrow"><button class="pill on save" data-act="waste-go">إيه، بدّل</button><button class="pill" data-act="waste-no">عادي، كمّل</button></div>`;
   document.body.appendChild(el);
+  el.querySelector('[data-act=waste-go]').focus({ preventScroll: true });
 }
+function wasteClose() { document.querySelector('.waste')?.remove(); const f = S._wasteFocus; S._wasteFocus = null; if (f && f.focus && document.contains(f)) f.focus({ preventScroll: true }); }
 function watchEnd() {
   const w = S.watch; if (!w) return; S.watch = null;
   try { wasteCheck(w.it, w.ms); } catch {}
@@ -481,8 +485,8 @@ document.addEventListener('click', async (e) => {
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
     case 'manage-domains': openManage(); break;
     case 'social': openSocial(); break;
-    case 'waste-go': { const last = (S._hist || []).slice(-1)[0]; const j = window.Waste ? Waste.nextDifferent(S.list, S.idx, last) : -1; document.querySelector('.waste')?.remove(); if (j > 0) goTo(j); else toast('ما لقيناش حاجة مختلفة دركا'); break; }
-    case 'waste-no': document.querySelector('.waste')?.remove(); break;
+    case 'waste-go': { const last = (S._hist || []).slice(-1)[0]; const j = window.Waste ? Waste.nextDifferent(S.list, S.idx, last) : -1; wasteClose(); if (j > 0) goTo(j); else toast('ما لقيناش حاجة مختلفة دركا'); break; }
+    case 'waste-no': wasteClose(); break;
     case 'mydata': openMyData(); break;
     case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
     case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
@@ -762,7 +766,7 @@ async function soAdd() {
 }
 const WT_KEYS = [['interest', 'اهتمامك'], ['value', 'القيمة'], ['goals', 'أهدافك'], ['cred', 'المصداقية'], ['fresh', 'الحداثة']];
 const TRUST_AR = { high: 'موثوق', normal: 'عادي', low: 'ضعيف الثقة' };
-const actTxt = (a) => !a || a.state === 'unknown' ? 'النشاط: ما نعرفوش بعد' : a.state === 'dormant' ? `خامل: آخر فيديو قبل ${a.days} يوم` : `نشط: آخر فيديو قبل ${a.days} يوم`;
+const actTxt = (a) => !a || a.state === 'unknown' ? 'النشاط: ما نعرفوش بعد' : a.state === 'dormant' ? `خامل: آخر فيديو قبل ${a.days} يوم` : a.days < 1 ? 'نشط: نشر فيديو اليوم' : `نشط: آخر فيديو قبل ${a.days} يوم`;
 async function openSources(code) {
   let r; try { r = await api('/api/sources?domain=' + encodeURIComponent(code)); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو المصادر'); return; }
   const rows = r.sources.map((x) => {
@@ -834,7 +838,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v16</p>`, 'settings');
+    <p class="note">ريلزات v17</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

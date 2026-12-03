@@ -13,6 +13,7 @@ const auth = require('./lib/auth');
 const guard = require('./lib/guard');
 const D = require('./lib/domains');
 const budget = require('./lib/budget');
+const BK = require('./lib/backup');
 const SO = require('./lib/social');
 const FIN = require('./lib/finance');
 
@@ -449,11 +450,11 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req); if (!b || typeof b.key !== 'string' || !backups.list.some((x) => x.key === b.key)) return send(res, 404, { error: 'backup' });
       return withLock(async () => {
         let data; try { data = await store.load(b.key, null); } catch { return send(res, 503, { ok: false, error: 'store', persisted: false }); }
-        if (!data || !data.feedback || !Array.isArray(data.feedback.votes) || !data.signals || !Array.isArray(data.signals.items) || !data.prefs || typeof data.prefs !== 'object') return send(res, 422, { ok: false, error: 'backup-invalid' });
+        const v = BK.validate(data, { modes: rank.MODES, codeOk: validDomainCode }); if (!v.ok) return send(res, 422, { ok: false, error: 'backup-invalid', reason: v.error });
         const cur = await makeBackup(); if (!cur) return send(res, 503, { ok: false, error: 'backup', persisted: false }); // الاسترجاع نفسو قابل للرجوع
         return txLocked(res, ['feedback', 'signals', 'prefs', 'backups'], () => {
           const after = indexBackup(cur);
-          feedback = { votes: data.feedback.votes }; signals = { items: data.signals.items }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...data.prefs };
+          feedback = v.feedback; signals = v.signals; prefs = v.prefs;
           return { ok: true, body: { ok: true, restored: b.key, backupOfCurrent: cur, votes: feedback.votes.length, persisted: true }, after };
         });
       });
