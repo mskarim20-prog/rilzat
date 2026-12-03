@@ -39,3 +39,13 @@ test('setCap keeps CC aria-pressed in sync after toggle', () => {
   const chunk = app.slice(i, i + 200);
   assert.ok(chunk.includes("setAttribute('aria-pressed'"), chunk);
 });
+
+test('bottom sheet is a real modal: inert when closed, focus moves in, Tab trapped, Escape closes, focus restored', () => {
+  assert.ok(/<section id="sheet"[^>]*aria-labelledby="sheet-title"[^>]*\binert\b/.test(html), 'closed by default (inert) + labelled');
+  const open = app.slice(app.indexOf('function openSheet'), app.indexOf('function closeSheet'));
+  assert.ok(open.includes("$('#sheet').inert = false") && open.includes('S._opener = document.activeElement') && open.includes("$('#sheet-close')") && open.includes('.focus('), 'openSheet moves focus in and remembers opener');
+  assert.ok(/e\.key === 'Escape'[^]*closeSheet\(\)/.test(open), 'Escape closes');
+  assert.ok(/e\.key !== 'Tab'/.test(open) && /e\.shiftKey/.test(open) && /first\.focus\(\)/.test(open) && /last\.focus\(\)/.test(open), 'Tab wraps inside the sheet');
+  const close = app.slice(app.indexOf('function closeSheet'), app.indexOf('function closeSheet') + 900);
+  assert.ok(close.includes("$('#sheet').inert = true") && close.includes('o.focus('), 'closeSheet re-inerts and restores focus');
+});

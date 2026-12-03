@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v26 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v27 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -625,10 +625,23 @@ function jumpTo(key) {
 
 // ---------- الورقة السفلية ----------
 function openSheet(title, html, name = '') {
+  const wasOpen = $('#sheet').classList.contains('open'); if (!wasOpen) S._opener = document.activeElement;
   S.sheet = name; $('#sheet-title').textContent = title; $('#sheet-body').innerHTML = html; $('#sheet-body').scrollTop = 0;
-  $('#scrim').classList.remove('hidden'); $('#sheet').classList.add('open'); $('#sheet').setAttribute('aria-hidden', 'false');
+  $('#scrim').classList.remove('hidden'); $('#sheet').inert = false; $('#sheet').classList.add('open'); $('#sheet').setAttribute('aria-hidden', 'false');
+  if (!wasOpen) { const c = $('#sheet-close'); if (c) c.focus({ preventScroll: true }); } // لوحة المفاتيح/قارئ الشاشة: التركيز يدخل للورقة
 }
-function closeSheet() { if (S._dirty) { S._dirty = false; setTimeout(refreshUpcoming, 50); } if (S._domDirty) { S._domDirty = false; setTimeout(async () => { try { await loadFeeds(); renderAll(); } catch {} }, 50); } clearInterval(S.timers.dom); S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); }
+// الورقة المفتوحة: Escape يسكّرها، والتركيز ما يخرجش منها (Tab)، وكي تتسكّر التركيز يرجع للزر لي حلّها
+document.addEventListener('keydown', (e) => {
+  const sh = $('#sheet'); if (!sh.classList.contains('open')) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+  if (e.key !== 'Tab') return;
+  const f = $$('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])', sh).filter((x) => x.offsetParent !== null);
+  if (!f.length) { e.preventDefault(); return; }
+  const a = document.activeElement, first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (a === first || !sh.contains(a))) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && (a === last || !sh.contains(a))) { e.preventDefault(); first.focus(); }
+});
+document.addEventListener('focusin', (e) => { const sh = $('#sheet'); if (sh.classList.contains('open') && !sh.contains(e.target)) { const c = $('#sheet-close'); if (c) c.focus({ preventScroll: true }); } });
+function closeSheet() { if (S._dirty) { S._dirty = false; setTimeout(refreshUpcoming, 50); } if (S._domDirty) { S._domDirty = false; setTimeout(async () => { try { await loadFeeds(); renderAll(); } catch {} }, 50); } clearInterval(S.timers.dom); S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); $('#sheet').inert = true; const o = S._opener; S._opener = null; if (o && o.isConnected && typeof o.focus === 'function') try { o.focus({ preventScroll: true }); } catch {} }
 $('#scrim').addEventListener('click', closeSheet); $('#sheet-close').addEventListener('click', closeSheet);
 (() => { let y0 = null; const sh = $('#sheet'); sh.addEventListener('touchstart', (e) => { if ($('#sheet-body').scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true }); sh.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) closeSheet(); y0 = null; }, { passive: true }); })();
 
@@ -985,7 +998,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v26</p>`, 'settings');
+    <p class="note">ريلزات v27</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
