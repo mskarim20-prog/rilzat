@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v30 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v31 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -55,7 +55,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v30';
+const APP_V = 'v31';
 // سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
 function why(e) {
   if (!e) return 'سبب غير معروف';
@@ -178,7 +178,7 @@ function markComplete() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseActive(); } });
 
 // صورة بديلة كي تفشل المصغّرة (بلا onerror inline باش يقبلها CSP)
-document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset.fall && t.src !== t.dataset.fall) t.src = t.dataset.fall; }, true);
+document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('src') && t.dataset.fall && t.src !== t.dataset.fall) { t.dataset.src = t.dataset.fall; t.src = t.dataset.fall; } }, true);
 
 // ---------- البداية: نفيقو السرفر ----------
 async function boot() {
@@ -333,8 +333,8 @@ function slideHTML(it, i) {
   const saved = S.saved.some((x) => x.key === it.key);
   const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
   const ar = capMode(it) === 'ar';
-  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
-  ${thumb ? `<div class="bg" data-bg="${esc(thumb)}"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
+  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}${yt ? '' : ' social'}" data-i="${i}" data-key="${esc(it.key)}">
+  ${thumb ? `<div class="bg" data-bg="${esc(thumb)}"></div><img class="thumb" decoding="async" data-src="${esc(thumb)}" data-fall="${esc(fall)}" alt="">` : `<div class="bg skel"></div>`}
   ${!yt ? '<div class="emb"></div>' : ''}
   <div class="shade t"></div><div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
@@ -372,8 +372,18 @@ function syncSlideBackgrounds(i) {
     const j = Number(bg.closest('.slide')?.dataset.i);
     if (Math.abs(j - i) > 1) bg.removeAttribute('style');
   }
+  // تفعيل صور الفيديو الحالي والجيران فقط؛ لا طلبات صور لعشرات العناصر البعيدة.
+  for (const img of $$('#slides .thumb[data-src][src]')) {
+    const j = Number(img.closest('.slide')?.dataset.i);
+    if (Math.abs(j - i) > 1) img.removeAttribute('src');
+  }
+  for (const el of $$('#slides .slide.nearby')) {
+    if (Math.abs(Number(el.dataset.i) - i) > 1) el.classList.remove('nearby');
+  }
   for (let j = Math.max(0, i - 1); j <= i + 1; j++) {
-    const el = slideEl(j), bg = el && $('.bg[data-bg]', el);
+    const el = slideEl(j), bg = el && $('.bg[data-bg]', el), img = el && $('.thumb[data-src]', el);
+    if (el) el.classList.add('nearby');
+    if (img && !img.hasAttribute('src')) { img.setAttribute('fetchpriority', j === i ? 'high' : 'low'); img.src = img.dataset.src; }
     if (bg && !bg.style.backgroundImage) bg.style.backgroundImage = 'url(' + JSON.stringify(bg.dataset.bg) + ')';
   }
 }
@@ -414,10 +424,15 @@ addEventListener('resize', () => { setVH(); if (S.active && S.idx >= 0) placeWra
 
 // السلايد النشطة: نحسبوها من السكرول
 let scT = null;
-$('#feed').addEventListener('scroll', () => {
+function settleFeed() {
   clearTimeout(scT);
-  scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i); }, 90);
+  const f = $('#feed'); if (S.tab !== 'videos' || !f.clientHeight) return;
+  const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i);
+}
+$('#feed').addEventListener('scroll', () => {
+  clearTimeout(scT); scT = setTimeout(settleFeed, 90);
 }, { passive: true });
+$('#feed').addEventListener('scrollend', settleFeed, { passive: true });
 const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
 function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i >= S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
 
@@ -471,7 +486,8 @@ async function activate(i) {
   if (it.platform !== 'youtube') {
     pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.active = null;
     const e = $('.emb', el); if (e) e.innerHTML = `<iframe src="${esc(socialEmbed(it))}" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen loading="lazy"></iframe>`;
-    watchStart(it); S.timers.prog = setInterval(() => watchTick(true, 0, 0), 500);
+    // لا نعدّ تشغيل iframe خارج الشاشة كوقت مشاهدة.
+    watchStart(it); S.timers.prog = setInterval(() => watchTick(!document.hidden && S.tab === 'videos', 0, 0), 500);
     preloadNext(); return;
   }
   const players = await getPlayers();
@@ -493,8 +509,8 @@ async function activate(i) {
 }
 function preloadNext() {
   const n = S.list[S.idx + 1];
-  [S.idx + 1, S.idx + 2].forEach((j) => { const x = S.list[j]; if (x && x.platform === 'youtube') { const im = new Image(); im.src = x.short ? `https://i.ytimg.com/vi/${x.id}/oar2.jpg` : `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`; } });
-  if (!n || n.platform !== 'youtube' || !S.players.length || !S.active) return;
+  // الصور الجاهزة في نافذة الجيران؛ لا Image() إضافية.
+  if (document.hidden || navigator.connection?.saveData || /^(slow-2g|2g)$/.test(navigator.connection?.effectiveType || '') || !n || n.platform !== 'youtube' || !S.players.length || !S.active) return;
   const Q = S.players.find((x) => x !== S.active);
   if (Q && Q.vid !== n.id) { try { Q.p.cueVideoById(n.id); Q.vid = n.id; Q.p.mute(); } catch {} }
 }
@@ -1117,7 +1133,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v30</p>`, 'settings');
+    <p class="note">ريلزات v31</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
@@ -1176,6 +1192,6 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 // كل 10 دقايق: نحدّثو الأخبار والفيديوهات الجاية بلا ما نقطعو اللي راك تتفرج فيه
-setInterval(async () => { try { const n = await api('/api/feed?tab=news', feedOpt()); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
+setInterval(async () => { if (document.hidden) return; try { const n = await api('/api/feed?tab=news', feedOpt()); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
 setVH();
 boot();
