@@ -28,7 +28,7 @@ test('jaccard with cached sets equals the plain definition', () => {
   const B2 = [...B]; assert.strictEqual(F.jaccard(A, B2), plain(A, B2));
 });
 
-test('warm /api/feed p95 < 300ms on the real 129-video cache (SPEC §3), cold start measured separately', async () => {
+test('warm /api/feed p95 < 300ms on the real 129-video cache (SPEC §3), cold start measured separately', { skip: !fs.existsSync(path.join(ROOT, 'data/cache.json')) && 'data/cache.json is gitignored (runtime cache); absent on a clean checkout' }, async () => {
   const dir = tmp('rilzat-p17-'); fs.copyFileSync(path.join(ROOT, 'data/cache.json'), path.join(dir, 'cache.json'));
   const s = startServer(8881, dir);
   try {

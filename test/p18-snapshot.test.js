@@ -38,5 +38,5 @@ test('snapshot is cleared on del-key, logout and both 403 key-removal paths', ()
 });
 test('boot paints the snapshot only after SNAP_WAIT_MS without a meta answer', () => {
   assert.ok(/SNAP_WAIT_MS = 2500/.test(app));
-  assert.ok(/first === null\) \{ clearInterval\(tick\); return bootFromSnap\(snap, metaP\)/.test(app));
+  assert.ok(/paintSnap\(snap\)\) \{ clearInterval\(tick\); return refreshAfterSnap\(metaP\)/.test(app));
 });

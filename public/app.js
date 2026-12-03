@@ -1,13 +1,16 @@
 'use strict';
-/* ريلزات v27 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v28 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// بيانات الجهاز ممكن تكون خايبة (نسخة قديمة، تلف): ما نخليوهاش توقف التطبيق من أول شاشة
+function plainObj(o) { return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+function normSaved(a) { return Array.isArray(a) ? a.filter((x) => x && typeof x === 'object' && typeof x.key === 'string') : []; }
 const S = {
   tab: 'videos', domain: 'all', meta: null, items: { videos: [], news: [] }, list: [], idx: -1,
   players: [], active: null, sound: false, rate: 1, since: null, timers: {}, watch: null, sigOff: false,
-  settings: Object.assign({ autoNext: true, arDefault: true }, LS.get('rilzat:settings', {})),
-  saved: LS.get('rilzat:saved', []), cap: {}, sheet: null,
+  settings: Object.assign({ autoNext: true, arDefault: true }, plainObj(LS.get('rilzat:settings', {}))),
+  saved: normSaved(LS.get('rilzat:saved', [])), cap: {}, sheet: null,
 };
 const DOM_AR = {};
 const PLAT = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' };
@@ -29,6 +32,27 @@ const origUrl = (it) => it.platform === 'youtube' ? (it.short ? `https://www.you
 const chanUrl = (it) => it.platform === 'youtube' && it.channelId ? `https://www.youtube.com/channel/${it.channelId}` : (it.platform === 'tiktok' && it.account ? `https://www.tiktok.com/${it.account.startsWith('@') ? it.account : '@' + it.account}` : it.platform === 'instagram' && it.account ? `https://www.instagram.com/${it.account.replace(/^@/, '')}/` : origUrl(it));
 const isNew = (it) => S.since != null && ts(it.published) > S.since;
 const hue = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+
+// الخط من قوقل: نزيدوه من هنا بعد ما تبان الشاشة. إذا كان بطيء ولا محجوب (شبكات في الجزائر) كان يبقى التيليفون شاشة بيضا قبل ما يبان حتى شي
+(() => { try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap'; document.head.appendChild(l); } catch {} })();
+
+// أي خطأ JS كي شاشة البداية مازالت: نوريو الخطأ وزر «إصلاح» (يمسح نسخة الفيد والكاش ويعاود) بدل ما تبقى الشاشة تدور للأبد
+function splashFail(err) {
+  try {
+    const sp = $('#splash'); if (!sp || sp.classList.contains('hidden') || sp.classList.contains('out')) return;
+    const m = String((err && err.message) || err || '').slice(0, 90);
+    $('#splash-msg').textContent = 'صرات مشكلة في التطبيق. اضغط «إصلاح».'; $('#splash-time').textContent = m;
+    const rb = $('#splash-retry'); rb.textContent = 'إصلاح'; rb.classList.remove('hidden'); S._repair = true;
+  } catch {}
+}
+window.addEventListener('error', (e) => { if (e && e.message && e.message !== 'Script error.') splashFail(e.error || e.message); });
+window.addEventListener('unhandledrejection', (e) => splashFail(e && e.reason));
+async function repairApp() {
+  try { ['rilzat:snap', 'rilzat:settings', 'rilzat:seen', 'rilzat:lastVisit'].forEach((k) => localStorage.removeItem(k)); } catch {}
+  try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch {}
+  location.reload();
+}
 
 // ---------- أدوات ----------
 async function api(p, opt = {}, ms = 15000) {
@@ -95,7 +119,7 @@ async function savedRemote(body) {
 async function pullSaved() { // دمج: لي في الجهاز وما راهش في السيرفر يطلع، ومن بعد قائمة السيرفر هي لي تبان
   if (!savedHeaders() || (needKey() && S.meta && S.meta.authed === false && !storedKey())) return;
   const local = S.saved.slice(); const items = await savedRemote(local.length ? { op: 'merge', items: local } : null);
-  if (items) { S.saved = items; LS.set('rilzat:saved', S.saved); $$('[data-act="save"]').forEach((b) => { const c = b.closest('[data-key]'); if (c) syncSaved(c.dataset.key); }); }
+  if (Array.isArray(items)) { S.saved = normSaved(items); LS.set('rilzat:saved', S.saved); $$('[data-act="save"]').forEach((b) => { const c = b.closest('[data-key]'); if (c) syncSaved(c.dataset.key); }); }
 }
 // ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
 function signal(type, it, extra = {}) {
@@ -148,15 +172,19 @@ document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagNa
 // ---------- البداية: نفيقو السرفر ----------
 async function boot() {
   const t0 = Date.now(); const msg = $('#splash-msg'), tm = $('#splash-time'), rb = $('#splash-retry');
-  rb.classList.add('hidden'); msg.textContent = 'نحضّرو الفيد…';
-  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { msg.textContent = 'السيرفر قاعد يفيق، ديه 30 حتى 60 ثانية…'; tm.textContent = `${s} ثانية`; } }, 1000);
+  rb.classList.add('hidden'); rb.textContent = 'عاود'; S._repair = false; msg.textContent = 'نحضّرو الفيد…';
+  const tick = setInterval(() => { if (S._repair) return; const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { msg.textContent = 'السيرفر قاعد يفيق، ديه 30 حتى 60 ثانية…'; tm.textContent = `${s} ثانية`; } }, 1000);
   ytApi();
   const snap = loadSnap(); // آخر فيد ناجح محفوظ في الجهاز: كي السيرفر راقد (Render المجاني) نبانو الفيد القديم فورا ونجددو كي يفيق
   const metaP = fetchMeta(t0); metaP.catch(() => {});
   let first;
   if (snap) first = await Promise.race([metaP.then((m) => ({ m }), (e) => ({ e })), new Promise((r) => setTimeout(() => r(null), SNAP_WAIT_MS))]);
   else first = await metaP.then((m) => ({ m }), (e) => ({ e }));
-  if (first === null) { clearInterval(tick); return bootFromSnap(snap, metaP); }
+  if (first === null) { // السيرفر ما جاوبش في SNAP_WAIT_MS: نبانو الفيد المحفوظ. إذا كان تالف نمسحوه ونستنو السيرفر عادي
+    if (paintSnap(snap)) { clearInterval(tick); return refreshAfterSnap(metaP); }
+    clearSnap(); S.meta = null; S.items.videos = []; S.items.news = [];
+    first = await metaP.then((m) => ({ m }), (e) => ({ e }));
+  }
   if (first.e) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
   S.meta = first.m;
   S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
@@ -164,12 +192,12 @@ async function boot() {
   catch (e) { clearInterval(tick); msg.textContent = 'السيرفر فاق بصح ما جاش الفيد. عاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
   clearInterval(tick);
   const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
-  saveSnap();
   renderAll();
   pullSaved();
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
+  saveSnap(); // بعد ما رسم الفيد بنجاح فقط: نسخة تخرّب الرسم ما تتحفظش
 }
-$('#splash-retry').addEventListener('click', boot);
+$('#splash-retry').addEventListener('click', () => { if (S._repair) { S._repair = false; repairApp(); } else boot(); });
 
 // ---------- فتح فوري من آخر فيد محفوظ (cold start) ----------
 const SNAP_KEY = 'rilzat:snap', SNAP_MAX_AGE = 24 * 3600e3, SNAP_MAX_CHARS = 1.5e6, SNAP_WAIT_MS = 2500;
@@ -196,21 +224,27 @@ async function fetchMeta(t0) {
     catch (e) { if (Date.now() - t0 > 100000) throw e; await new Promise((r) => setTimeout(r, wait)); wait = Math.min(6000, wait * 1.5); }
   }
 }
-async function bootFromSnap(snap, metaP) {
-  S.meta = snap.meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
-  S.items.videos = snap.videos; S.items.news = snap.news;
-  const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
-  renderAll();
+function paintSnap(snap) {
+  try {
+    S.meta = snap.meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
+    S.items.videos = snap.videos; S.items.news = snap.news;
+    const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
+    renderAll();
+  } catch (e) { return false; }
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
   toast('السيرفر قاعد يفيق، هذا الفيد من آخر مرة. يتجدد وحدو');
+  return true;
+}
+async function refreshAfterSnap(metaP) {
   let meta; try { meta = await metaP; } catch { toast('ما قدرناش نوصلو للسيرفر، هذا الفيد القديم'); return; }
   S.meta = meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
   const old = { videos: S.items.videos, news: S.items.news };
   try { await loadFeeds(Date.now()); } catch { S.items.videos = old.videos; S.items.news = old.news; toast('السيرفر فاق بصح ما جاش الفيد الجديد، هذا القديم'); return; }
-  saveSnap(); pullSaved();
+  pullSaved();
   const untouched = S.idx <= 0 && !S.sheet && (!S.watch || S.watch.ms < 2000);
-  if (untouched) { renderAll(); toast('تحدّث الفيد'); return; }
+  if (untouched) { renderAll(); saveSnap(); toast('تحدّث الفيد'); return; }
   // المستعمل بدا يتفرج: ما نقطعوش عليه. العناصر القديمة نخليوها في آخر القائمة باش التصويت يلقاها، والجديد يبان في الفتحة الجاية
+  saveSnap();
   const ks = new Set(S.items.videos.map((x) => x.key)); S.items.videos = S.items.videos.concat(old.videos.filter((x) => !ks.has(x.key)));
   toast('الفيد تحدّث، يبان في الفتحة الجاية');
 }
@@ -1043,7 +1077,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v27</p>`, 'settings');
+    <p class="note">ريلزات v28</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
