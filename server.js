@@ -303,11 +303,11 @@ function feed(tab, domain, personal, owner) {
   let items;
   if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
   else {
-    const soc = [...(social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` })), ...(owner ? [...SO.feedItems(usocial).filter((i) => D.isKnown(DOMAINS, udomains, i.domain)), ...botSocial().filter((b) => !usocial.items.some((x) => SO.idKey(x) === `${b.platform}:${SO.parse(b.url).id}`))] : [])];
+    const soc = [...(social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` })), ...(owner ? SO.feedItems(usocial).filter((i) => D.isKnown(DOMAINS, udomains, i.domain)) : []), ...(personal ? botSocial().filter((b) => !owner || !usocial.items.some((x) => SO.idKey(x) === `${b.platform}:${SO.parse(b.url).id}`)) : [])]; // روابط المالك اليدوية: جلسة برك. فيديوهات البوت: أي دخول (جلسة ولا مفتاح التصويت)، ماشي الزوار
     items = applyContentRules([...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc], 'video').kept;
   }
   if (owner) items = items.filter((i) => !D.isHidden(udomains, i)); // مجال مؤرشف أو مصدر مكتوم/محذوف: أثر إعدادات المالك (جلسة) فقط
-  else items = items.filter((i) => !i.discovered); // مصادر الاكتشاف الخاصة ما تبانش للعموم
+  else items = items.filter((i) => !i.discovered && !(i.verifiedBy === 'bot' && D.isHidden(udomains, i))); // مصادر الاكتشاف الخاصة ما تبانش للعموم؛ ومجال أرشفو المالك ما يبانش فيه حتى فيديو بوت لمفتاح التصويت
   if (personal && Array.isArray(prefs.platformsOff) && prefs.platformsOff.length) items = items.filter((i) => !i.platform || !prefs.platformsOff.includes(i.platform));
   if (domain && domain !== 'all') items = items.filter((i) => i.domain === domain);
   const listed = new Set(accounts.map((a) => a.channelId || a.account).filter(Boolean));
@@ -415,7 +415,7 @@ const server = http.createServer(async (req, res) => {
       if (!canVote) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
       if (!['like', 'dislike', 'clear'].includes(b.vote) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
-      const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` })), ...(canSettings ? [...SO.feedItems(usocial), ...botSocial()] : [])];
+      const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` })), ...(canSettings ? SO.feedItems(usocial) : []), ...botSocial()];
       const it = all.find((x) => x.key === b.key);
       const REASONS = ['topic', 'shallow', 'known', 'creator', 'long', 'unreliable', 'dup', 'goals', 'block_account'];
       const blocking = b.vote === 'dislike' && b.reason === 'block_account' && canSettings;
@@ -438,7 +438,7 @@ const server = http.createServer(async (req, res) => {
       if (!canVote) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req, 2000); if (!b) return send(res, 400, { error: 'bad' });
       if (!['watch', 'skip', 'complete', 'rewatch', 'save', 'unsave', 'share', 'idea', 'more', 'applicable', 'less'].includes(b.type) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
-      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key) || (canSettings ? [...SO.feedItems(usocial), ...botSocial()].find((x) => x.key === b.key) : null);
+      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key) || [...(canSettings ? SO.feedItems(usocial) : []), ...botSocial()].find((x) => x.key === b.key);
       if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
       const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
       return tx(res, ['signals'], () => {
