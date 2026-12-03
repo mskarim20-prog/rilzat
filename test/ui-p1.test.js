@@ -6,10 +6,10 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'ut
 const app = read('app.js'); const css = read('app.css'); const sw = read('sw.js'); const html = read('index.html');
 
 test('SW version bumped to v11 consistently (sw.js, index.html, app label)', () => {
-  assert.match(sw, /const V = 'rilzat-v22'/);
+  assert.match(sw, /const V = 'rilzat-v23'/);
   assert.ok(sw.includes('/app.js?v=22') && sw.includes('/app.css?v=22'));
   assert.ok(html.includes('/app.js?v=22') && html.includes('/app.css?v=22'));
-  assert.ok(app.includes('ريلزات v22'));
+  assert.ok(app.includes('ريلزات v23'));
   assert.ok(!/v=10/.test(sw + html));
 });
 

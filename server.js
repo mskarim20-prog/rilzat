@@ -68,6 +68,10 @@ const NEWS_QUERIES = {
 let accounts = readJSON('data/accounts.json', []);
 let seed = readJSON('data/seed.json', { videos: [], news: [] });
 let social = readJSON('data/social.json', { items: [] });
+// فيديوهات TikTok/Instagram/Facebook اختارها البوت وتحقق منها (REQUEST-SOCIAL-BOT-01): ملف في المستودع + فرع social-feed العام (مستضيف ثابت)
+let botFile = readJSON('data/social-bot.json', { items: [] });
+let botRemote = null; let botRemoteAt = null;
+const BOT_FEED_URL = 'https://raw.githubusercontent.com/mskarim20-prog/rilzat/social-feed/social-bot.json';
 let blocklist = readJSON('config/blocklist.json', { hide: {}, label: {}, excludeIds: [] });
 const loadRules = (bl, prev) => { try { return rules.load(bl); } catch (e) { console.error('[rules] load failed, keeping previous/default rules:', e.message); return prev || rules.load({}); } };
 let compiledRules = loadRules(blocklist);
@@ -99,6 +103,28 @@ const saveSignals = () => store.save('signals', signals);
 const savePrefs = () => store.save('prefs', prefs);
 const saveDomains = () => store.save('domains', udomains);
 const saveSocial = () => store.save('social', usocial);
+// عناصر البوت للفيد: نتحققو منها كل مرة (شكل الرابط، الحساب، التاريخ، المجال، قواعد المحتوى). المالك برك (نفس سياسة روابط المالك)
+function botSocial() {
+  const map = new Map();
+  for (const src of [botFile, botRemote]) for (const x of (src && Array.isArray(src.items) ? src.items : [])) if (x && typeof x === 'object') map.set(`${x.platform}:${x.id}`, x);
+  return SO.botItems({ items: [...map.values()] }, (c) => D.isKnown(DOMAINS, udomains, c), (t) => (checkRules(t || '', 'video').hide ? 'rules' : null)).items;
+}
+// جلب فرع social-feed: رابط ثابت في الكود (ماشي من المستعمل)، بلا تحويلات، 8 ثواني، سقف 256KB. seam للاختبارات: SOCIAL_BOT_FIXTURE
+async function refreshBotFeed() {
+  try {
+    let j;
+    if (process.env.DISABLE_REFRESH) { if (!process.env.SOCIAL_BOT_FIXTURE) return; j = JSON.parse(fs.readFileSync(process.env.SOCIAL_BOT_FIXTURE, 'utf8')); }
+    else {
+      const r = await fetch(BOT_FEED_URL, { redirect: 'manual', headers: { 'user-agent': 'rilzat' }, signal: AbortSignal.timeout(8000) });
+      if (r.status !== 200) { console.log('[social-bot] feed status', r.status); return; }
+      const t = (await r.text()); if (t.length > 262144) { console.log('[social-bot] feed too large'); return; }
+      j = JSON.parse(t);
+    }
+    if (!j || typeof j !== 'object' || !Array.isArray(j.items)) return;
+    botRemote = { items: j.items.slice(0, SO.BOT_MAX) }; botRemoteAt = new Date().toISOString();
+    console.log(`[social-bot] feed items=${botRemote.items.length}`);
+  } catch (e) { console.log('[social-bot] feed error', e.name || 'error'); }
+}
 const saveSaved = () => store.save('saved', usaved);
 const saveBackups = () => store.save('backups', backups);
 const allDomains = () => D.all(DOMAINS, udomains).map((x) => [x.code, x.name]); // بالترتيب وبالأسماء المعدّلة
@@ -276,7 +302,7 @@ function feed(tab, domain, personal, owner) {
   let items;
   if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
   else {
-    const soc = [...(social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` })), ...(owner ? SO.feedItems(usocial).filter((i) => D.isKnown(DOMAINS, udomains, i.domain)) : [])];
+    const soc = [...(social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` })), ...(owner ? [...SO.feedItems(usocial).filter((i) => D.isKnown(DOMAINS, udomains, i.domain)), ...botSocial().filter((b) => !usocial.items.some((x) => SO.idKey(x) === `${b.platform}:${SO.parse(b.url).id}`))] : [])];
     items = applyContentRules([...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc], 'video').kept;
   }
   if (owner) items = items.filter((i) => !D.isHidden(udomains, i)); // مجال مؤرشف أو مصدر مكتوم/محذوف: أثر إعدادات المالك (جلسة) فقط
@@ -388,7 +414,7 @@ const server = http.createServer(async (req, res) => {
       if (!canVote) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
       if (!['like', 'dislike', 'clear'].includes(b.vote) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
-      const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` })), ...(canSettings ? SO.feedItems(usocial) : [])];
+      const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` })), ...(canSettings ? [...SO.feedItems(usocial), ...botSocial()] : [])];
       const it = all.find((x) => x.key === b.key);
       const REASONS = ['topic', 'shallow', 'known', 'creator', 'long', 'unreliable', 'dup', 'goals', 'block_account'];
       const blocking = b.vote === 'dislike' && b.reason === 'block_account' && canSettings;
@@ -411,7 +437,7 @@ const server = http.createServer(async (req, res) => {
       if (!canVote) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req, 2000); if (!b) return send(res, 400, { error: 'bad' });
       if (!['watch', 'skip', 'complete', 'rewatch', 'save', 'unsave', 'share', 'idea', 'more', 'applicable', 'less'].includes(b.type) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
-      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key) || (canSettings ? SO.feedItems(usocial).find((x) => x.key === b.key) : null);
+      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key) || (canSettings ? [...SO.feedItems(usocial), ...botSocial()].find((x) => x.key === b.key) : null);
       if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
       const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
       return tx(res, ['signals'], () => {
@@ -575,7 +601,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/progress') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, FIN.progress(feedback.votes, signals.items, Date.now()));
     if (u.pathname === '/api/social') {
       if (!canSettings) return send(res, 403, { error: 'auth' });
-      if (req.method !== 'POST') return send(res, 200, { items: usocial.items.map((x) => ({ ...x, key: SO.idKey(x) })), platforms: SO.PLATFORMS, max: SO.MAX_ITEMS, verifiable: ['tiktok'] });
+      if (req.method !== 'POST') return send(res, 200, { items: usocial.items.map((x) => ({ ...x, key: SO.idKey(x) })), platforms: SO.PLATFORMS, max: SO.MAX_ITEMS, verifiable: ['tiktok'], bot: { count: botSocial().length, feedAt: botRemoteAt } });
       if (!guard.limit(req, 'social', 30, 60e3)) return send(res, 429, { error: 'rate' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
       const domainOk = (c) => D.isKnown(DOMAINS, udomains, c);
@@ -667,7 +693,8 @@ async function refreshAll() { await Promise.allSettled([refreshVideos(), refresh
 // فشل load (Upstash طايح) ما يوقّفش السيرفر: يبقى يقرا الأخبار/الفيديوهات، وكل كتابة ترجع 503 {persisted:false} حتى يتعاود التشغيل
 loadState().catch((e) => console.error('[state] load failed, writes disabled (503):', e.code || '', e.message)).finally(() => server.listen(PORT, '0.0.0.0', () => {
   console.log(`ريلزات on http://localhost:${PORT}  (YouTube API key: ${YT_KEY ? 'yes' : 'no'})`);
-  if (!process.env.DISABLE_REFRESH) { refreshAll(); setInterval(refreshAll, REFRESH_MIN * 60e3); } // DISABLE_REFRESH=1 للاختبارات بلا شبكة
-  fs.watch(path.join(ROOT, 'data'), (ev, f) => { if (f === 'social.json') social = readJSON('data/social.json', { items: [] }); if (f === 'seed.json') seed = readJSON('data/seed.json', seed); });
+  if (!process.env.DISABLE_REFRESH) { refreshAll(); setInterval(refreshAll, REFRESH_MIN * 60e3); }
+  refreshBotFeed(); if (!process.env.DISABLE_REFRESH) setInterval(refreshBotFeed, 60 * 60e3); // فيديوهات البوت: كل ساعة // DISABLE_REFRESH=1 للاختبارات بلا شبكة
+  fs.watch(path.join(ROOT, 'data'), (ev, f) => { if (f === 'social.json') social = readJSON('data/social.json', { items: [] }); if (f === 'social-bot.json') botFile = readJSON('data/social-bot.json', { items: [] }); if (f === 'seed.json') seed = readJSON('data/seed.json', seed); });
   fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); compiledRules = loadRules(blocklist, compiledRules); });
 }));
