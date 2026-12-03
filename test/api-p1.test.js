@@ -36,6 +36,7 @@ test('P1 lifecycle + sources: auth, validation, effects on meta/feed, persistenc
   try {
     const h = await s.ready(); assert.strictEqual(h.ready, true);
     const sess = await s.login(); const keyH = { 'x-vote-key': KEY, 'content-type': 'application/json' };
+    const anonIds = async () => (await s.call('/api/feed?tab=videos')).body.map((x) => x.id).sort();
     const feedCodes = async () => { const f = await s.call('/api/feed?tab=videos', { headers: sess }); return f.body.map((x) => x.id); };
 
     // 1) الدخول: بلا جلسة (حتى بالمفتاح القديم) كل الجديد ممنوع
@@ -58,6 +59,8 @@ test('P1 lifecycle + sources: auth, validation, effects on meta/feed, persistenc
     const act = (a, c = ch, code = 'cam') => post(s, sess, '/api/sources', { action: a, code, channelId: c });
     let r = await act('mute'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.persisted, true);
     assert.deepStrictEqual((await feedCodes()).sort(), ['aaaaaaaaaa2', 'aaaaaaaaaa3']);
+    assert.deepStrictEqual(await anonIds(), ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3'], 'owner mute never changes the public feed');
+    assert.deepStrictEqual((await s.call('/api/feed?tab=videos', { headers: keyH })).body.map((x) => x.id).sort(), ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3'], 'VOTE_KEY alone does not get owner view effects');
     assert.strictEqual((await s.call('/api/sources?domain=cam', { headers: sess })).body.sources.find((x) => x.channelId === ch).status, 'muted');
     assert.strictEqual((await act('unmute')).status, 200); assert.ok((await feedCodes()).includes('aaaaaaaaaa1'));
     assert.strictEqual((await act('remove')).status, 200); assert.ok(!(await feedCodes()).includes('aaaaaaaaaa1'));
@@ -75,7 +78,8 @@ test('P1 lifecycle + sources: auth, validation, effects on meta/feed, persistenc
     // 4) تعديل (اسم مجال أساسي) + قواعد المحتوى + التحقق
     r = await post(s, sess, '/api/domains', { action: 'edit', code: 'fin', name: 'المال والأعمال' }); assert.strictEqual(r.status, 200);
     let meta = await s.call('/api/meta', { headers: sess }); assert.strictEqual(meta.body.domains.find(([c]) => c === 'fin')[1], 'المال والأعمال');
-    assert.strictEqual((await s.call('/api/meta')).body.domains.find(([c]) => c === 'fin')[1], 'المال والأعمال', 'public meta shows the renamed core domain too');
+    assert.strictEqual((await s.call('/api/meta')).body.domains.find(([c]) => c === 'fin')[1], finName0, 'public meta never shows the owner rename');
+    assert.strictEqual((await s.call('/api/meta', { headers: keyH })).body.domains.find(([c]) => c === 'fin')[1], finName0, 'VOTE_KEY meta is public too');
     for (const name of ['', 'a', 5, 'x'.repeat(81)]) assert.strictEqual((await post(s, sess, '/api/domains', { action: 'edit', code: 'fin', name })).status, 400);
     assert.strictEqual((await post(s, sess, '/api/domains', { action: 'edit', code: 'fin', name: 'ربح مضمون 100% من الفوركس' })).status, 400, 'content rules apply to names');
     assert.strictEqual((await post(s, sess, '/api/domains', { action: 'edit', code: 'fin', keywords: ['x'] })).status, 400, 'core has no keywords');
@@ -87,17 +91,19 @@ test('P1 lifecycle + sources: auth, validation, effects on meta/feed, persistenc
 
     // 5) ترتيب
     const order0 = (await s.call('/api/meta', { headers: sess })).body.domains.map(([c]) => c);
+    const pubOrder0 = (await s.call('/api/meta')).body.domains.map(([c]) => c);
     const neu = ['cam', 'fin', ...order0.filter((c) => c !== 'cam' && c !== 'fin')];
     assert.strictEqual((await post(s, sess, '/api/domains', { action: 'reorder', order: neu })).status, 200);
     assert.deepStrictEqual((await s.call('/api/meta', { headers: sess })).body.domains.map(([c]) => c), neu);
-    assert.deepStrictEqual((await s.call('/api/meta')).body.domains.map(([c]) => c).slice(0, 2), ['cam', 'fin']);
+    assert.deepStrictEqual((await s.call('/api/meta')).body.domains.map(([c]) => c), pubOrder0, 'public order is the default, always');
     for (const order of [[], 'cam', ['cam', 'cam'], ['zzz'], [1]]) assert.strictEqual((await post(s, sess, '/api/domains', { action: 'reorder', order })).status, 400);
 
     // 6) أرشفة مجال أساسي واسترجاعه (يخفي الفيد والـmeta، ورجوع كامل)
     assert.strictEqual((await post(s, sess, '/api/domains', { action: 'archive', code: 'fin' })).status, 200);
     assert.ok(!(await s.call('/api/meta', { headers: sess })).body.domains.some(([c]) => c === 'fin'));
-    assert.ok(!(await s.call('/api/meta')).body.domains.some(([c]) => c === 'fin'));
+    assert.ok((await s.call('/api/meta')).body.domains.some(([c]) => c === 'fin'), 'public meta keeps an owner-archived domain');
     assert.ok(!(await feedCodes()).includes('aaaaaaaaaa3'));
+    assert.ok((await anonIds()).includes('aaaaaaaaaa3'), 'public feed keeps an owner-archived domain');
     const man = await s.call('/api/domains', { headers: sess }); assert.strictEqual(man.body.managed.find((x) => x.code === 'fin').archived, true, 'archived stays listed for management');
     assert.strictEqual((await post(s, sess, '/api/domains', { action: 'delete', code: 'fin' })).status, 400, 'core cannot be deleted');
     assert.strictEqual((await post(s, sess, '/api/domains', { action: 'archive', code: 'zzzz' })).status, 404);
