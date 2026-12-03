@@ -111,3 +111,26 @@ test('UI: social sheet escapes values, explains limits, links open with noopener
   for (const t of ["case 'social'", "case 'so-add'", "data-act=\"so-chk\"", 'rel="noopener noreferrer"', 'ما يظهروش في الفيد', 'ما نقيسوش الإكمال', "data-act=\"plat\""]) assert.ok(app.includes(t), t);
   assert.ok(app.includes('${esc(x.url)}') && app.includes('${esc(x.key)}'));
 });
+
+test('review #10: clear rejection reasons (short links explained), stricter TikTok verification', async () => {
+  assert.strictEqual(SO.rejectReason('https://vm.tiktok.com/ZM1/'), 'short');
+  assert.strictEqual(SO.rejectReason('https://fb.watch/abc/'), 'short');
+  assert.strictEqual(SO.rejectReason('http://www.tiktok.com/@ab/video/123456789'), 'scheme');
+  assert.strictEqual(SO.rejectReason('https://evil.com/@ab/video/1'), 'host');
+  assert.strictEqual(SO.rejectReason('https://www.tiktok.com/@ab'), 'format');
+  for (const k of ['short', 'host', 'scheme', 'format']) assert.ok(SO.REJECT_MSG[k]);
+  const p = SO.parse('https://www.tiktok.com/@realacc/video/7300000000000000001');
+  const noAuthorUrl = await SO.verify(p, async () => ({ status: 200, json: { provider_name: 'TikTok', title: 't', author_name: 'x', embed_product_id: '7300000000000000001' } }));
+  assert.strictEqual(noAuthorUrl.status, 'unverified', 'title + name but no author_url is not enough');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8');
+  assert.ok(app.includes('e.body = await r.json()') && app.includes("e.body.message") && app.includes('id="so-err"'), 'server messages reach the user');
+  // API returns reason + message
+  const dir = tmp('rilzat-p3b-'); fs.writeFileSync(path.join(dir, 'cache.json'), JSON.stringify({ videos: [], news: [] }));
+  const s = startServer(8833, dir);
+  try {
+    await s.ready(); const sess = await s.login();
+    const r = await s.post(sess, '/api/social', { action: 'add', url: 'https://vm.tiktok.com/ZM1/', domain: 'cam' });
+    assert.strictEqual(r.status, 400); assert.strictEqual(r.body.reason, 'short'); assert.match(r.body.message, /مختصر/);
+    assert.ok(!s.logs.join('').includes('vm.tiktok.com/ZM1'), 'the URL itself is not logged');
+  } finally { await s.stop(); }
+});

@@ -501,7 +501,7 @@ const server = http.createServer(async (req, res) => {
       const rulesOk = (t) => (checkRules(t || '', 'video').hide ? 'rules' : null);
       const body = (it) => ({ ok: true, persisted: true, item: it ? { ...it, key: SO.idKey(it) } : undefined });
       if (b.action === 'add') {
-        const p = SO.parse(b.url); if (!p) return send(res, 400, { ok: false, error: 'url', message: 'الرابط لازم يكون رابط فيديو عام كامل من TikTok أو Instagram أو Facebook (بلا روابط مختصرة)' });
+        const p = SO.parse(b.url); if (!p) { const why = SO.rejectReason(b.url); console.log('[social] rejected url:', why); return send(res, 400, { ok: false, error: 'url', reason: why, message: SO.REJECT_MSG[why] || SO.REJECT_MSG.format }); }
         const chk = await SO.verify(p, socialFetch); // الشبكة برّا القفل
         let added = null;
         return tx(res, ['social'], () => { const r = SO.add(usocial, p, b, domainOk, rulesOk); if (!r.ok) return r; SO.applyCheck(usocial, SO.idKey(r.item), chk); added = r.item; return { ok: true, body: () => body(added) }; });

@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v14 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v15 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -33,7 +33,7 @@ const hue = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c
 // ---------- أدوات ----------
 async function api(p, opt = {}, ms = 15000) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
-  try { const r = await fetch(p, { ...opt, signal: ctl.signal }); if (!r.ok) { const e = new Error(r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(t); }
+  try { const r = await fetch(p, { ...opt, signal: ctl.signal }); if (!r.ok) { const e = new Error(r.status); e.status = r.status; try { e.body = await r.json(); } catch {} throw e; } return await r.json(); } finally { clearTimeout(t); }
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2000); }
 const ICON = {
@@ -619,7 +619,9 @@ async function mgmt(path, body) {
     const st = e && e.status;
     if (st === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); }
     else if (st === 503) toast('التخزين طايح، ما تحفظش. عاود بعد شوية');
-    else if (st === 409) toast('ما ينفعش دركا');
+    else if (e && e.body && typeof e.body.message === 'string') toast(e.body.message.slice(0, 160));
+    else if (st === 409) toast(e && e.body && e.body.error === 'duplicate' ? 'هذا الفيديو راهو مزيود من قبل' : e && e.body && e.body.error === 'full' ? 'وصلت للحد الأقصى تاع الروابط' : 'ما ينفعش دركا');
+    else if (st === 429) toast('بزاف طلبات، استنى دقيقة');
     else toast('ما تسجلش، راجع المدخلات');
     return null;
   }
@@ -723,12 +725,15 @@ async function openSocial() {
     <select id="so-dom" class="search-in" style="margin-top:8px" aria-label="المجال">${S.meta.domains.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select>
     <input id="so-title" class="search-in" style="margin-top:8px" placeholder="عنوان قصير (اختياري)" maxlength="200" aria-label="العنوان">
     <input id="so-note" class="search-in" style="margin-top:8px" placeholder="علاش يفيدك؟ (اختياري)" maxlength="300" aria-label="ملاحظة">
-    <button class="btn red" style="width:100%;margin-top:8px" data-act="so-add">زيد الرابط</button>
+    <button class="btn red" style="width:100%;margin-top:8px" data-act="so-add">زيد الرابط</button><p id="so-err" class="warn" role="alert" aria-live="assertive"></p>
     <h3 class="sh">الروابط (${r.items.length}/${r.max})</h3>${rows || '<p class="note">ما زال ما زدت حتى رابط.</p>'}
     <p class="note">في الفيد: ما نقيسوش الإكمال ولا نسبة المشاهدة لهاذ المنصات (المشغّل ما يعطيهاش)، نحسبو غير مدة الفتح وتقييمك.</p>`, 'social');
 }
 async function soAdd() {
   const url = ($('#so-url').value || '').trim(); if (!url) return toast('حط الرابط');
+  const shortHost = (() => { try { return /^(vm|vt)\.tiktok\.com$|^fb\.watch$|^(www\.)?instagr\.am$/i.test(new URL(url).hostname); } catch { return false; } })();
+  if (shortHost) { $('#so-err').textContent = 'هذا رابط مختصر: حلّو في المتصفح وانسخ الرابط الكامل (فيه /video/ أو /reel/). ما نتبعوش التحويلات لأسباب أمنية.'; return; }
+  $('#so-err').textContent = '';
   const r = await mgmt('/api/social', { action: 'add', url, domain: $('#so-dom').value, title: $('#so-title').value, note: $('#so-note').value });
   if (r) { toast(SO_ST[(r.item || {}).status] || 'تزاد'); S._dirty = true; openSocial(); }
 }
@@ -805,7 +810,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v14</p>`, 'settings');
+    <p class="note">ريلزات v15</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
