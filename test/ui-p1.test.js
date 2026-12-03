@@ -6,10 +6,10 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'ut
 const app = read('app.js'); const css = read('app.css'); const sw = read('sw.js'); const html = read('index.html');
 
 test('SW version bumped to v11 consistently (sw.js, index.html, app label)', () => {
-  assert.match(sw, /const V = 'rilzat-v11'/);
-  assert.ok(sw.includes('/app.js?v=11') && sw.includes('/app.css?v=11'));
-  assert.ok(html.includes('/app.js?v=11') && html.includes('/app.css?v=11'));
-  assert.ok(app.includes('ريلزات v11'));
+  assert.match(sw, /const V = 'rilzat-v12'/);
+  assert.ok(sw.includes('/app.js?v=12') && sw.includes('/app.css?v=12'));
+  assert.ok(html.includes('/app.js?v=12') && html.includes('/app.css?v=12'));
+  assert.ok(app.includes('ريلزات v12'));
   assert.ok(!/v=10/.test(sw + html));
 });
 
@@ -26,7 +26,7 @@ test('management UI posts only to the session-only endpoints with the right acti
   assert.ok(app.includes("'/api/sources'") && app.includes("'/api/sources?domain='"));
   assert.ok(/mute.*unmute.*remove.*restore/s.test(app));
   assert.ok(app.includes("e.status === 403") && app.includes('openLogin'), 'expired login re-prompts');
-  assert.ok(app.includes('e.status === 503'), 'store failure is shown, not hidden');
+  assert.ok(app.includes('st === 503'), 'store failure is shown, not hidden');
   assert.ok(app.includes("confirm('نحذفو المصدر"), 'removing a source asks first');
   assert.ok(!/x-vote-key[^;]{0,80}\/api\/sources/.test(app), 'sources never use the vote key');
 });
@@ -62,4 +62,19 @@ test('RTL/consistency: reuses app classes, Arabic text, escapes user strings, no
 test('closing the sheet after a change reloads the feeds; archived active filter resets', () => {
   assert.ok(/function closeSheet\(\)[^\n]*_domDirty/.test(app));
   assert.ok(app.includes("S.domain = 'all'") && app.includes('S._domDirty = true'));
+});
+
+test('mgmt and openSources guard e before reading e.status (network/abort errors fall through to a toast)', () => {
+  const mgmt = app.slice(app.indexOf('async function mgmt('), app.indexOf('async function reloadMeta'));
+  assert.ok(/const st = e && e.status/.test(mgmt), 'mgmt uses a guarded status');
+  assert.ok(!/if \(e\.status ===/.test(mgmt), 'mgmt does not read e.status raw');
+  const src = app.slice(app.indexOf('async function openSources'), app.indexOf('async function srcAct'));
+  assert.ok(/e && e.status === 403/.test(src), 'openSources guards e before e.status');
+});
+
+test('display escapes names/keywords (XSS); title uses textContent; confirm uses the dataset name', () => {
+  assert.ok(app.includes('const n = esc(d.name)') && app.includes("esc((S.manKw[d.code] || []).join(', '))"));
+  assert.ok(app.includes('const n = esc(x.name)') && app.includes('const nm = esc(x.name)'));
+  const open = app.slice(app.indexOf('function openSheet'), app.indexOf('function closeSheet'));
+  assert.ok(open.includes("textContent = title") && open.includes('innerHTML = html'), 'sheet title is not HTML');
 });

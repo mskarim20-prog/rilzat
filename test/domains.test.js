@@ -94,3 +94,17 @@ test('mute / unmute / remove / restore: state machine, validation, effect on isH
   assert.strictEqual(set('zzz', 'UCcam0001', 'mute').status, 404);
   assert.deepStrictEqual(Object.keys(Object.prototype), [], 'no prototype pollution');
 });
+
+test('cleanName/cleanKeywords reject markup and controls; quotes and ampersands stay as data (escaped only at display)', () => {
+  assert.strictEqual(D.cleanName('<b>كاميرات</b>'), null);
+  assert.strictEqual(D.cleanName('ab\x00c'), null);
+  assert.strictEqual(D.cleanName('مال & أعمال "خاص"'), 'مال & أعمال "خاص"');
+  assert.strictEqual(D.cleanKeywords(['<script>']), null);
+  assert.strictEqual(D.cleanKeywords(['ok', 'a<b']), null);
+  assert.deepStrictEqual(D.cleanKeywords(['Q&A', 'pack "pro"']), ['Q&A', 'pack "pro"']);
+  const s = D.normalize({ list: [{ code: 'u_abc', name: 'تغليف', keywords: [], channels: [], status: 'done' }] });
+  const CORE = [['fin', 'المال'], ['cam', 'كاميرات'], ['ai', 'ذكاء']];
+  assert.strictEqual(D.edit(CORE, s, 'u_abc', { keywords: ['<x>'] }).error, 'keywords');
+  assert.ok(D.edit(CORE, s, 'u_abc', { name: 'تغليف & طباعة' }).ok);
+  assert.strictEqual(s.list[0].name, 'تغليف & طباعة');
+});

@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v11 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v12 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -603,9 +603,10 @@ async function openDomains() {
 async function mgmt(path, body) {
   try { return await api(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
   catch (e) {
-    if (e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); }
-    else if (e.status === 503) toast('التخزين طايح، ما تحفظش. عاود بعد شوية');
-    else if (e.status === 409) toast('ما ينفعش دركا');
+    const st = e && e.status;
+    if (st === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); }
+    else if (st === 503) toast('التخزين طايح، ما تحفظش. عاود بعد شوية');
+    else if (st === 409) toast('ما ينفعش دركا');
     else toast('ما تسجلش، راجع المدخلات');
     return null;
   }
@@ -661,7 +662,7 @@ async function dmSave(code, reset) {
 async function dmArchive(code, on) { if (await mgmt('/api/domains', { action: on ? 'archive' : 'restore', code })) await dmAfter(on ? 'تأرشف المجال، تقدر ترجعو' : 'رجع المجال'); }
 const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
 async function openSources(code) {
-  let r; try { r = await api('/api/sources?domain=' + encodeURIComponent(code)); } catch (e) { if (e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو المصادر'); return; }
+  let r; try { r = await api('/api/sources?domain=' + encodeURIComponent(code)); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو المصادر'); return; }
   const rows = r.sources.map((x) => {
     const n = esc(x.name); const c = esc(x.channelId); const d = esc(code); const nm = esc(x.name);
     const btn = (a, t, label) => `<button class="pill" data-act="src-act" data-d="${d}" data-c="${c}" data-a="${a}" data-n="${nm}" aria-label="${label} ${n}">${t}</button>`;
@@ -725,7 +726,7 @@ function openSettings() {
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v11</p>`, 'settings');
+    <p class="note">ريلزات v12</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
