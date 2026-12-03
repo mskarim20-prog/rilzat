@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v13 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v14 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -470,6 +470,10 @@ document.addEventListener('click', async (e) => {
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
     case 'manage-domains': openManage(); break;
     case 'social': openSocial(); break;
+    case 'lab': openLab(b.dataset.t || 'project'); break;
+    case 'lab-run': labRun(); break;
+    case 'lab-cmp': labCompare(); break;
+    case 'lab-run-cmp': labRunCmp(); break;
     case 'so-add': soAdd(); break;
     case 'so-del': if (confirm('نحذفو هذا الرابط؟')) { if (await mgmt('/api/social', { action: 'delete', key: b.dataset.k })) { S._dirty = true; toast('تحذف'); openSocial(); } } break;
     case 'so-chk': { const r = await mgmt('/api/social', { action: 'recheck', key: b.dataset.k }); if (r) { toast(SO_ST[(r.item || {}).status] || 'تعاود التحقق'); S._dirty = true; openSocial(); } break; }
@@ -670,6 +674,43 @@ async function dmSave(code, reset) {
 }
 async function dmArchive(code, on) { if (await mgmt('/api/domains', { action: on ? 'archive' : 'restore', code })) await dmAfter(on ? 'تأرشف المجال، تقدر ترجعو' : 'رجع المجال'); }
 const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
+const DZD = (x) => (x == null ? '—' : Math.round(x).toLocaleString('fr-DZ') + ' دج');
+const LAB_F = [['capital', 'رأس المال الأولي (دج)'], ['fixed', 'تكاليف ثابتة شهريا (كراء، أجور…)'], ['price', 'سعر بيع الوحدة'], ['unitCost', 'تكلفة الوحدة (شراء/إنتاج)'], ['units', 'عدد الوحدات المتوقع شهريا']];
+async function openLab(t) {
+  const tabs = `<div class="nrow" role="tablist">${[['project', 'مشروع'], ['compare', 'مقارنة خيارات'], ['progress', 'تطوري']].map(([k, n]) => `<button class="pill ${t === k ? 'on save' : ''}" role="tab" aria-selected="${t === k}" data-act="lab" data-t="${k}">${n}</button>`).join('')}</div>`;
+  if (t === 'project') return openSheet('المختبر', `${tabs}${LAB_F.map(([k, n]) => `<label class="note" for="lab-${k}">${n}</label><input id="lab-${k}" class="search-in" inputmode="decimal" dir="ltr" maxlength="15">`).join('')}
+    <button class="btn red" style="width:100%;margin-top:10px" data-act="lab-run">احسب</button><div id="lab-out" aria-live="polite"></div>
+    <p class="note">حساب تقديري بأرقامك أنت، ما يتسجل والو. ماشي نصيحة مالية ولا وعد بربح، وما فيه حتى فائدة (ربا).</p>`, 'lab');
+  if (t === 'compare') return openSheet('المختبر', `${tabs}<p class="note">كل خيار في سطر (2 حتى 9). كل معيار في سطر بالشكل «المعيار: الوزن من 0 حتى 10». من بعد عمّر النقاط (0 حتى 10، الأعلى = أحسن؛ للمخاطرة: الأعلى = أقل مخاطرة).</p>
+    <textarea id="cmp-o" class="search-in" rows="3" placeholder="مثلا:\nمحل كاميرات\nبيع أونلاين"></textarea>
+    <textarea id="cmp-c" class="search-in" rows="3" style="margin-top:8px" placeholder="مثلا:\nالربح المتوقع: 8\nالمخاطرة: 6\nالوقت لي يطلب: 4"></textarea>
+    <button class="btn" style="width:100%;margin-top:8px" data-act="lab-cmp">جهّز الجدول</button><div id="cmp-grid"></div><div id="lab-out" aria-live="polite"></div>`, 'lab');
+  openSheet('المختبر', `${tabs}<p class="note">نحسبو…</p>`, 'lab');
+  let d; try { d = await api('/api/progress'); } catch (e) { $('#sheet-body').innerHTML = tabs + (e && e.status === 403 ? '<p class="note">دخّل كلمة السر باش تشوف تطورك.</p><button class="btn red" data-act="login">دخول</button>' : '<p class="note">ما قدرناش نجيبو الأرقام.</p>'); return; }
+  const T = d.totals; const max = Math.max(1, ...d.weeks.map((w) => w.idea + w.applicable + w.save + w.complete));
+  $('#sheet-body').innerHTML = `${tabs}<div class="set"><div>آخر 8 أسابيع<small>${T.ideas} فكرة مشروع · ${T.applicable} قابل للتطبيق · ${T.saves} حفظ · ${T.completes} كملتهم · ${T.likes} عجبني · ${T.dislikes} ماعجبنيش</small></div></div>
+    <div class="bars" role="img" aria-label="نشاطك المفيد كل أسبوع">${d.weeks.map((w) => { const v = w.idea + w.applicable + w.save + w.complete; return `<div class="bar" title="${esc(w.weekStart)}: ${v}"><i style="height:${Math.round((v / max) * 100)}%"></i><small>${esc(w.weekStart.slice(5))}</small></div>`; }).join('')}</div>
+    <h3 class="sh">وين جات الفايدة (آخر 30 يوم)</h3><p class="note">${d.topDomains30d.length ? d.topDomains30d.map(([k, n]) => esc((S.meta.domains.find(([c]) => c === k) || [k, k])[1]) + ' ' + n).join(' · ') : '—'}</p><p class="note">${esc(d.note)}</p>`;
+}
+async function labRun() {
+  const body = { kind: 'project' }; for (const [k] of LAB_F) body[k] = ($('#lab-' + k).value || '').replace(/[\s,]/g, '');
+  let r; try { r = await api('/api/lab', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { $('#lab-out').innerHTML = `<p class="warn">${e && e.status === 403 ? 'دخّل كلمة السر' : 'راجع الأرقام (أرقام موجبة برك)'}</p>`; return; }
+  const N = { base: 'العادي', salesDown50: 'مبيعات −50%', costsUp30: 'تكاليف +30%', worst: 'الأسوأ (الزوج)' };
+  $('#lab-out').innerHTML = `${r.warnings.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}<table class="lab"><thead><tr><th>السيناريو</th><th>الربح الشهري</th><th>التعادل</th><th>الاسترداد</th></tr></thead><tbody>${Object.entries(r.scenarios).map(([k, x]) => `<tr><td>${N[k]}</td><td dir="ltr">${DZD(x.monthlyProfit)}</td><td>${x.breakEvenUnits == null ? 'مستحيل' : x.breakEvenUnits + ' وحدة'}</td><td>${x.paybackMonths == null ? 'ما يسترجعش' : x.paybackMonths + ' شهر'}</td></tr>`).join('')}</tbody></table><p class="note">هامش الوحدة: ${DZD(r.scenarios.base.margin)} (${r.scenarios.base.marginPct ?? '—'}%) · هامش الأمان: ${r.scenarios.base.safetyPct ?? '—'}%. ${esc(r.note)}</p>`;
+}
+function labCompare() {
+  const O = ($('#cmp-o').value || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const C = ($('#cmp-c').value || '').split('\n').map((x) => x.trim()).filter(Boolean).map((l) => { const m = l.match(/^(.+?)[:：]\s*(\d+(?:\.\d+)?)$/); return m ? { name: m[1].trim(), weight: +m[2] } : { name: l, weight: 5 }; });
+  if (O.length < 2 || O.length > 9 || !C.length || C.length > 10) return toast('لازم 2–9 خيارات و1–10 معايير');
+  S._cmp = { O, C };
+  $('#cmp-grid').innerHTML = `<div class="cmpw"><table class="lab"><thead><tr><th>الخيار</th>${C.map((c) => `<th>${esc(c.name)} <small>(${c.weight})</small></th>`).join('')}</tr></thead><tbody>${O.map((o, i) => `<tr><td>${esc(o)}</td>${C.map((c, j) => `<td><input class="cmp-in" id="cmp-${i}-${j}" inputmode="decimal" maxlength="4" value="5" aria-label="${esc(o)} — ${esc(c.name)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="btn red" style="width:100%;margin-top:8px" data-act="lab-run-cmp">قارن</button>`;
+}
+async function labRunCmp() {
+  const { O, C } = S._cmp || {}; if (!O) return;
+  const body = { kind: 'compare', criteria: C, options: O.map((name, i) => ({ name, scores: C.map((_, j) => +($('#cmp-' + i + '-' + j).value || 0)) })) };
+  let r; try { r = await api('/api/lab', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { $('#lab-out').innerHTML = '<p class="warn">راجع المدخلات (النقاط من 0 حتى 10)</p>'; return; }
+  $('#lab-out').innerHTML = `<ol class="rank">${r.ranked.map((x) => `<li><b>${esc(x.name)}</b> — ${x.score}/100</li>`).join('')}</ol><p class="note">${r.robust ? 'النتيجة ثابتة: حتى إذا نحّينا أي معيار، الأول يبقى الأول.' : 'النتيجة حساسة: ' + r.flips.map((f) => `بلا «${esc(f.without)}» يولّي «${esc(f.winner)}» الأول`).join('، ')}. ${esc(r.note)}</p>`;
+}
 const SO_ST = { verified: '✓ متحقق منه، يظهر في الفيد', unverified: 'ما قدرناش نتحقق منو آليا، ما يظهرش', unavailable: 'الفيديو مش متاح (محذوف أو خاص)', mismatch: 'الرابط ما يطابقش صاحب الفيديو', error: 'فشل التحقق، عاود من بعد', pending: 'في الانتظار' };
 async function openSocial() {
   let r; try { r = await api('/api/social'); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('دخّل كلمة السر باش تدير الروابط.'); } else toast('ما قدرناش نجيبو الروابط'); return; }
@@ -761,9 +802,10 @@ function openSettings() {
     <div class="set"><div>ترجمة عربية تلقائية<small>للفيديوهات لي عنوانها ماهوش بالعربية</small></div><label class="sw"><input type="checkbox" data-set="arDefault" ${S.settings.arDefault ? 'checked' : ''}><span></span></label></div>
     <div class="set"><div>مفتاح التصويت (الرابط الخاص)<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : li ? 'ما يلزمش، راك داخل' : 'ماهوش مسجل') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn" data-act="set-key">دخّلو</button>') : ''}</div>
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
+    <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v13</p>`, 'settings');
+    <p class="note">ريلزات v14</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

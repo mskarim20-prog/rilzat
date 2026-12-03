@@ -14,6 +14,7 @@ const guard = require('./lib/guard');
 const D = require('./lib/domains');
 const budget = require('./lib/budget');
 const SO = require('./lib/social');
+const FIN = require('./lib/finance');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8787);
@@ -483,6 +484,14 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'trust') return mutateDomains(res, () => D.setTrust(DOMAINS, udomains, b.code, b.channelId, b.grade, accounts, baseOf));
       return mutateDomains(res, () => D.setSource(DOMAINS, udomains, b.code, b.channelId, b.action, accounts, baseOf));
     }
+    if (u.pathname === '/api/lab' && req.method === 'POST') { // المختبر المالي ومختبر القرار: حساب برك، ما يتخزن والو وما يتسجلش في اللوغ
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      if (!guard.limit(req, 'lab', 60, 60e3)) return send(res, 429, { error: 'rate' });
+      const b = await readBody(req, 8000); if (!b) return send(res, 400, { error: 'bad' });
+      const r = b.kind === 'project' ? FIN.project(b) : b.kind === 'compare' ? FIN.compare(b) : { ok: false, error: 'kind' };
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (u.pathname === '/api/progress') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, FIN.progress(feedback.votes, signals.items, Date.now()));
     if (u.pathname === '/api/social') {
       if (!canSettings) return send(res, 403, { error: 'auth' });
       if (req.method !== 'POST') return send(res, 200, { items: usocial.items.map((x) => ({ ...x, key: SO.idKey(x) })), platforms: SO.PLATFORMS, max: SO.MAX_ITEMS, verifiable: ['tiktok'] });
