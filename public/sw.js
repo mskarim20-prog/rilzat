@@ -1,7 +1,7 @@
 // ريلزات — service worker (بدّل الرقم كي تبدل الواجهة)
 // التثبيت يجيب الملفات من السيرفر مباشرة (cache:'reload') باش ما يدخلش index.html قديم من كاش المتصفح (max-age=300) ويبقى التطبيق عالق في نسخة قديمة
-const V = 'rilzat-v28';
-const SHELL = ['/', '/index.html', '/app.css?v=28', '/app.js?v=28', '/waste.js?v=28', '/manifest.json', '/icons/icon-192.png'];
+const V = 'rilzat-v29';
+const SHELL = ['/', '/index.html', '/app.css?v=29', '/app.js?v=29', '/waste.js?v=29', '/manifest.json', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'rilzat-fonts').map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', (e) => {
