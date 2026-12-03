@@ -14,6 +14,7 @@ const guard = require('./lib/guard');
 const D = require('./lib/domains');
 const budget = require('./lib/budget');
 const BK = require('./lib/backup');
+const REP = require('./lib/report');
 const SO = require('./lib/social');
 const FIN = require('./lib/finance');
 
@@ -537,6 +538,12 @@ const server = http.createServer(async (req, res) => {
       const r = b.kind === 'project' ? FIN.project(b) : b.kind === 'compare' ? FIN.compare(b) : { ok: false, error: 'kind' };
       return send(res, r.ok ? 200 : 400, r);
     }
+    if (u.pathname === '/api/cost') { // لوحة التكلفة (F-22): السقف والصرف من العدّاد، والخدمات من config/services.json — قراءة برك
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      let svc = []; try { svc = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'services.json'), 'utf8')).services || []; } catch {}
+      return send(res, 200, { budget: await budget.status(), services: svc, note: 'السقف 0$ = ما يتصرف حتى دورو: أي نداء مدفوع يترفض قبل ما يتبعث. تبديل السقف قرار المالك برك (config/budget.json).' });
+    }
+    if (u.pathname === '/api/report') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, REP.weekly(feedback.votes, signals.items, { prefs, social: usocial, backups, domainNames: Object.fromEntries(allDomains()) }, Date.now()));
     if (u.pathname === '/api/progress') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, FIN.progress(feedback.votes, signals.items, Date.now()));
     if (u.pathname === '/api/social') {
       if (!canSettings) return send(res, 403, { error: 'auth' });
