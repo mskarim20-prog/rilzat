@@ -5,6 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
 const rank = require('./lib/rank');
+const { createStore } = require('./lib/store');
+const { discover } = require('./lib/discover');
+const rules = require('./lib/rules');
+const kv = require('./lib/kv');
+const auth = require('./lib/auth');
+const guard = require('./lib/guard');
+const budget = require('./lib/budget');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8787);
@@ -24,13 +31,15 @@ const stateRead = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(
 const stateWrite = (f, v) => { try { fs.writeFileSync(path.join(STATE_DIR, f), JSON.stringify(v, null, 1)); } catch (e) { console.error('state', f, e.message); } };
 // تخزين خارجي اختياري للتصويتات (Upstash Redis REST، فيه خطة مجانية): ينجو من إعادة تشغيل الاستضافة
 const UP_URL = process.env.UPSTASH_REDIS_REST_URL || '', UP_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const upstash = async (cmd) => { const r = await fetch(UP_URL, { method: 'POST', headers: { authorization: 'Bearer ' + UP_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(8000) }); return (await r.json()).result; };
+const store = createStore({ stateDir: STATE_DIR, url: UP_URL, token: UP_TOKEN, prefix: process.env.STORE_PREFIX || 'rilzat:' });
+const CUSTOM_DAYS = Number(process.env.CUSTOM_DAYS || 120);
 
 const DOMAINS = [
   ['fin', 'الاستثمار'], ['re', 'العقارات'], ['biz', 'بزنس'], ['china', 'الصين'], ['eng', 'الإنجليزية'],
-  ['ecom', 'التجارة الإلكترونية'], ['ai', 'الذكاء الاصطناعي'], ['trade', 'التداول الحلال'], ['money', 'الأموال'], ['cam', 'الكاميرات'],
+  ['ecom', 'التجارة الإلكترونية'], ['ai', 'الذكاء الاصطناعي'], ['trade', 'التداول الحلال'], ['money', 'الأموال'], ['cam', 'الكاميرات'], ['ind', 'الصناعة'],
 ];
 const NEWS_QUERIES = {
+  ind: ['الصناعة في الجزائر OR مصنع جديد الجزائر OR الإنتاج المحلي الجزائر', 'industrie Algérie OR usine Algérie OR production locale Algérie'],
   fin: ['بورصة الجزائر OR COSOB OR الاستثمار في الجزائر', 'Bourse d\'Alger OR COSOB OR investissement Algérie'],
   re: ['العقار في الجزائر OR الترقية العقارية OR عدل سكنات', 'immobilier Algérie OR promotion immobilière Algérie OR foncier Algérie'],
   biz: ['المؤسسات الناشئة الجزائر OR المقاولاتية الجزائر OR الضرائب الجزائر تجار', 'entreprises Algérie OR startup Algérie OR fiscalité Algérie commerçants'],
@@ -47,9 +56,31 @@ let accounts = readJSON('data/accounts.json', []);
 let seed = readJSON('data/seed.json', { videos: [], news: [] });
 let social = readJSON('data/social.json', { items: [] });
 let blocklist = readJSON('config/blocklist.json', { hide: {}, label: {}, excludeIds: [] });
+const loadRules = (bl, prev) => { try { return rules.load(bl); } catch (e) { console.error('[rules] load failed, keeping previous/default rules:', e.message); return prev || rules.load({}); } };
+let compiledRules = loadRules(blocklist);
 let cache = stateRead('cache.json', { videos: [], news: [], videosAt: null, newsAt: null, errors: [] });
-let feedback = stateRead('feedback.json', { votes: [] });
-if (UP_URL && UP_TOKEN) upstash(['GET', 'rilzat:feedback']).then((v) => { if (v) { feedback = JSON.parse(v); console.log('[votes] loaded from Upstash:', feedback.votes.length); } }).catch((e) => console.error('upstash get', e.message));
+// الحالة الشخصية (تتحمّل من store قبل ما يبدا السرفر): تصويتات، إشارات، تفضيلات، مجالات مضافة
+let feedback = { votes: [] };
+let signals = { items: [] };
+let prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
+let udomains = { list: [] }; // [{code,name,keywords,status,channels,videos,paused,createdAt}]
+async function loadState() {
+  // التوافق مع النسخة القديمة: feedback.json المحلي إذا ما كانش في store
+  const legacy = stateRead('feedback.json', null);
+  feedback = await store.load('feedback', legacy || { votes: [] });
+  signals = await store.load('signals', stateRead('signals.json', { items: [] }));
+  prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...(await store.load('prefs', {})) };
+  udomains = await store.load('domains', { list: [] });
+  console.log(`[state] ${store.remote ? 'Upstash' : 'local'} prefix=${store.prefix} votes=${feedback.votes.length} signals=${signals.items.length} domains=${udomains.list.length}`);
+}
+const saveFeedback = () => { stateWrite('feedback.json', feedback); return store.save('feedback', feedback); };
+const saveSignals = () => store.save('signals', signals);
+const savePrefs = () => store.save('prefs', prefs);
+const saveDomains = () => store.save('domains', udomains);
+const allDomains = () => [...DOMAINS, ...udomains.list.filter((d) => !DOMAINS.some(([c]) => c === d.code)).map((d) => [d.code, d.name])];
+const domainName = (c) => (allDomains().find(([k]) => k === c) || [])[1] || c;
+// الدخول والحدود: lib/auth.js (كوكي جلسة + المفتاح القديم) و lib/guard.js (حجم الجسم، معدّل، رؤوس الأمان)
+const readBody = (req, max = 4000) => guard.readJSON(req, max);
 
 // ---------- helpers ----------
 const decode = (s = '') => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -72,6 +103,9 @@ const VIDEO_ONLY = new Set(['school_exam', 'ads_low_value']);
 function checkRules(text, kind, id) {
   const t = lc(text);
   if (id && (blocklist.excludeIds || []).includes(id)) return { hide: 'excluded' };
+  let pol = null;
+  try { pol = rules.politicalHit(text, compiledRules); } catch (e) { console.error('[rules] match', e.message); }
+  if (pol) return { hide: pol.cat, hit: pol.hit };
   for (const [cat, words] of Object.entries(blocklist.hide || {})) {
     if (kind === 'news' && VIDEO_ONLY.has(cat)) continue;
     if (words.some((w) => t.includes(lc(w)))) return { hide: cat };
@@ -81,8 +115,22 @@ function checkRules(text, kind, id) {
   for (const [cat, v] of Object.entries(blocklist.label || {})) if (v.words.some((w) => t.includes(lc(w)))) labels.push({ cat, text: v.text });
   return { labels };
 }
+function applyContentRules(items, kind) {
+  let polCh = {};
+  if (kind !== 'news') { try { polCh = rules.politicalChannels(items, compiledRules); } catch (e) { console.error('[rules] channels', e.message); } }
+  const kept = [], hidden = [];
+  for (const it of items) {
+    const r = checkRules(`${it.title || ''} ${it.description || ''}`, kind, it.id);
+    if (r.hide) { hidden.push({ it, reason: r.hide, hit: r.hit }); continue; }
+    const ch = it.channelId || it.account;
+    if (kind !== 'news' && ch && polCh[ch]) { hidden.push({ it, reason: 'political_channel', hit: polCh[ch].name }); continue; }
+    kept.push({ ...it, labels: it.labels || r.labels || [] });
+  }
+  return { kept, hidden, blockedChannels: polCh };
+}
 const primaryDomain = {};
 for (const a of accounts) if (a.platform === 'youtube' && !primaryDomain[a.channelId]) primaryDomain[a.channelId] = a.domain;
+const baseDomain = { ...primaryDomain };
 const channelName = {};
 for (const a of accounts) if (a.platform === 'youtube') channelName[a.channelId] = channelName[a.channelId] || a.name;
 
@@ -115,28 +163,34 @@ async function ytApiStats(ids) {
   return out;
 }
 async function refreshVideos() {
-  const chans = [...new Set(accounts.filter((a) => a.platform === 'youtube').map((a) => a.channelId))];
+  // نعاودو نحسبو مجال القنوات المكتشفة في كل تحديث (باش مجال محذوف ما يبقاش لاصق في القنوات)
+  for (const k of Object.keys(primaryDomain)) if (!baseDomain[k]) delete primaryDomain[k];
+  for (const d of udomains.list) for (const c of d.channels || []) { if (!primaryDomain[c.channelId]) primaryDomain[c.channelId] = d.code; channelName[c.channelId] = channelName[c.channelId] || c.name; }
+  const custom = new Set(udomains.list.filter((d) => !d.paused).flatMap((d) => (d.channels || []).map((c) => c.channelId)));
+  const chans = [...new Set([...accounts.filter((a) => a.platform === 'youtube').map((a) => a.channelId), ...custom])];
   const res = await pool(chans, 6, fetchChannel);
   const errors = [];
   const since = Date.now() - VIDEO_DAYS * 864e5;
   const byId = new Map();
   res.forEach((r, i) => {
     if (!Array.isArray(r)) { errors.push(`${chans[i]}: ${r && r.error}`); return; }
-    for (const v of r) if (Date.parse(v.published) >= since) byId.set(v.id, { ...v, domain: primaryDomain[v.channelId] });
+    const lim = custom.has(chans[i]) ? Date.now() - CUSTOM_DAYS * 864e5 : since;
+    for (const v of r) if (Date.parse(v.published) >= lim) byId.set(v.id, { ...v, domain: primaryDomain[v.channelId], discovered: custom.has(chans[i]) || undefined });
   });
-  const list = [];
+  // فيديوهات البحث تاع المجالات المضافة (حتى القديمة لي فيها قيمة)
+  for (const d of udomains.list) { if (d.paused) continue; for (const v of d.videos || []) if (!byId.has(v.id)) byId.set(v.id, { platform: 'youtube', id: v.id, title: v.title, channel: v.channel, channelId: v.channelId, published: v.published || d.createdAt, duration: v.duration || undefined, short: (v.duration || 999) <= 60, description: '', domain: d.code, discovered: true, stats: { views: v.views, likes: null, comments: null, asOf: d.updatedAt || d.createdAt, source: 'youtube-search' } }); }
+  const raw = [];
   for (const s of seed.videos) { // المختارة يدويا: نحدثو الأرقام من RSS بلا ما نمسحو التعليقات
     const live = byId.get(s.id);
     const stats = live ? { ...s.stats, views: live.stats.views ?? s.stats.views, likes: live.stats.likes ?? s.stats.likes, asOf: live.stats.asOf, source: 'rss + yt-dlp' } : s.stats;
-    list.push({ ...s, stats, short: live ? live.short : s.short });
+    raw.push({ ...s, stats, short: live ? live.short : s.short });
     byId.delete(s.id);
   }
-  for (const v of byId.values()) {
-    const r = checkRules(v.title + ' ' + v.description, 'video', v.id);
-    if (r.hide) continue;
-    list.push({ ...v, labels: r.labels, curated: false });
-  }
-  for (const v of list) { if (!v.labels) v.labels = checkRules(v.title, 'video').labels || []; }
+  for (const v of byId.values()) raw.push({ ...v, curated: false });
+  const passed = applyContentRules(raw, 'video');
+  const list = passed.kept;
+  cache.blockedChannels = passed.blockedChannels;
+  if (passed.hidden.length) console.log(`[rules] videos hidden ${passed.hidden.length} · channels blocked ${Object.keys(passed.blockedChannels).length}`);
   const api = await ytApiStats(list.map((v) => v.id)).catch((e) => { errors.push('api: ' + e.message); return {}; });
   for (const v of list) if (api[v.id]) { v.stats = api[v.id]; v.duration = api[v.id].duration; }
   cache.videos = list; cache.videosAt = new Date().toISOString(); cache.videoErrors = errors;
@@ -165,21 +219,22 @@ async function refreshNews() {
   const norm = (t) => lc(t).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 60);
   const seenT = new Set(seed.news.map((n) => norm(n.title)));
   const per = {};
-  const list = seed.news.map((n) => ({ ...n, labels: checkRules(n.title, 'news').labels || [] }));
+  const raw = seed.news.map((n) => ({ ...n }));
   res.forEach((r, i) => {
     if (!Array.isArray(r)) { errors.push(`${jobs[i][0]}/${jobs[i][2]}: ${r && r.error}`); return; }
     for (const n of r) {
       if (Date.parse(n.published) < since) continue;
       const key = norm(n.title);
       if (seenT.has(key)) continue;
-      const rr = checkRules(n.title + ' ' + n.source, 'news');
-      if (rr.hide) continue;
       per[n.domain] = (per[n.domain] || 0) + 1;
       if (per[n.domain] > 8) continue;
       seenT.add(key);
-      list.push({ ...n, labels: rr.labels });
+      raw.push({ ...n });
     }
   });
+  const passed = applyContentRules(raw, 'news');
+  const list = passed.kept;
+  if (passed.hidden.length) console.log(`[rules] news hidden ${passed.hidden.length}`);
   cache.news = list; cache.newsAt = new Date().toISOString(); cache.newsErrors = errors;
   stateWrite('cache.json', cache);
   console.log(`[news] ${list.length} (errors ${errors.length})`);
@@ -189,26 +244,46 @@ async function refreshNews() {
 const itemKey = (it) => (it.platform ? `${it.platform}:${it.id || it.url}` : `news:${it.url}`);
 function feed(tab, domain) {
   let items;
-  if (tab === 'news') items = cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) }));
+  if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
   else {
-    const soc = (social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}`, labels: checkRules(s.title || '', 'video').labels || [] }));
-    items = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc];
+    const soc = (social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` }));
+    items = applyContentRules([...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc], 'video').kept;
   }
   if (domain && domain !== 'all') items = items.filter((i) => i.domain === domain);
-  return rank.rankItems(items, feedback.votes, { now: Date.now() });
+  const listed = new Set(accounts.map((a) => a.channelId || a.account).filter(Boolean));
+  const paused = udomains.list.filter((d) => d.paused).map((d) => d.code);
+  items = items.map((i) => (i.domain && i.domain.startsWith('u_') ? { ...i, domainName: domainName(i.domain) } : i));
+  return rank.rankItems(items, feedback.votes, { now: Date.now(), signals: signals.items, prefs, listedChannels: listed, pausedDomains: domain && domain !== 'all' ? [] : paused, newDomains: udomains.list.filter((d) => d.code.startsWith('u_') && Date.now() - Date.parse(d.createdAt) < 7 * 864e5).map((d) => d.code) });
 }
+let SEC = {};
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
-  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', ...extra });
+  res.writeHead(code, { ...SEC, 'content-type': type, 'cache-control': 'no-store', ...extra });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  SEC = guard.headers(req);
   try {
-    if (u.pathname === '/healthz') return send(res, 200, { ok: true });
-    if (u.pathname === '/api/meta') return send(res, 200, { domains: DOMAINS, videosAt: cache.videosAt, newsAt: cache.newsAt, liveComments: !!YT_KEY, votesNeedKey: !!VOTE_KEY, counts: { videos: cache.videos.length + (social.items || []).length, news: cache.news.length } });
-    if (u.pathname === '/api/feed') return send(res, 200, feed(u.searchParams.get('tab') || 'videos', u.searchParams.get('domain')));
+    if (u.pathname === '/healthz') return send(res, 200, { ok: true, store: store.remote ? 'upstash' : 'file' });
+    const isPost = req.method === 'POST';
+    if (isPost && !guard.sameOrigin(req)) return send(res, 403, { error: 'origin' });
+    if (isPost && u.pathname.startsWith('/api/') && !guard.limit(req, 'w', 240, 60e3)) return send(res, 429, { error: 'rate' });
+    const me = auth.who(req, u); // 'session' | 'key' | ''
+    const allowed = !auth.needed() || !!me;
+    if (u.pathname === '/api/login' && isPost) {
+      if (!auth.loginEnabled()) return send(res, 404, { error: 'login off' });
+      if (!guard.limit(req, 'login', 8, 15 * 60e3)) return send(res, 429, { error: 'rate' });
+      const b = await guard.readJSON(req, 1000);
+      if (!b || !auth.checkPassword(b.password)) { await new Promise((r) => setTimeout(r, 400)); return send(res, 401, { error: 'password' }); }
+      return send(res, 200, { ok: true }, undefined, { 'set-cookie': auth.setCookie(auth.makeSession()) });
+    }
+    if (u.pathname === '/api/logout' && isPost) return send(res, 200, { ok: true }, undefined, { 'set-cookie': auth.clearCookie() });
+    if (u.pathname === '/api/me') return send(res, 200, { authed: !!me, via: me || null, login: auth.loginEnabled(), store: store.remote ? 'upstash' : 'file' });
+    if (u.pathname === '/api/budget') { if (!me) return send(res, 403, { error: 'auth' }); return send(res, 200, await budget.status()); }
+    if (u.pathname === '/api/meta') return send(res, 200, { domains: allDomains().filter(([c]) => !udomains.list.some((d) => d.code === c && d.paused)), store: store.remote ? 'upstash' : 'local', videosAt: cache.videosAt, newsAt: cache.newsAt, liveComments: !!YT_KEY, votesNeedKey: auth.needed(), login: auth.loginEnabled(), authed: !!me, counts: { videos: cache.videos.length + (social.items || []).length, news: cache.news.length } });
+    if (u.pathname === '/api/feed') { const out = feed(u.searchParams.get('tab') || 'videos', u.searchParams.get('domain')); return send(res, 200, allowed ? out : out.map((x) => ({ ...x, myVote: null }))); }
     if (u.pathname === '/api/stats') {
       const id = u.searchParams.get('id');
       if (YT_KEY) { const s = await ytApiStats([id]); if (s[id]) return send(res, 200, s[id]); }
@@ -222,24 +297,90 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { available: true, asOf: new Date().toISOString(), comments: (j.items || []).map((c) => { const s = c.snippet.topLevelComment.snippet; return { author: s.authorDisplayName, text: s.textOriginal || s.textDisplay, likes: s.likeCount, published: s.publishedAt }; }) });
     }
     if (u.pathname === '/api/feedback' && req.method === 'POST') {
-      if (VOTE_KEY && u.searchParams.get('k') !== VOTE_KEY && req.headers['x-vote-key'] !== VOTE_KEY) return send(res, 403, { error: 'vote key' });
-      let body = ''; for await (const c of req) { body += c; if (body.length > 1e4) break; }
-      const b = JSON.parse(body || '{}');
-      if (!['like', 'dislike', 'clear'].includes(b.vote) || !b.key) return send(res, 400, { error: 'bad' });
+      if (!allowed) return send(res, 403, { error: 'vote key' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
+      if (!['like', 'dislike', 'clear'].includes(b.vote) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
       const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` }))];
       const it = all.find((x) => x.key === b.key);
       feedback.votes = feedback.votes.filter((v) => v.key !== b.key);
       if (b.vote !== 'clear' && it) {
-        const rec = { key: b.key, vote: b.vote, ts: Date.now(), kind: it.kind, domain: it.domain, channel: it.channelId || it.account || it.source, channelName: it.channel || it.account || it.source, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
+        const REASONS = ['topic', 'shallow', 'known', 'creator', 'long', 'unreliable', 'dup', 'goals', 'block_account'];
+        const rec = { key: b.key, vote: b.vote, ts: Date.now(), ...(b.vote === 'dislike' && REASONS.includes(b.reason) ? { reason: b.reason } : {}), kind: it.kind, domain: it.domain, channel: it.channelId || it.account || it.source, channelName: it.channel || it.account || it.source, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
         feedback.votes.push(rec);
+        if (rec.reason === 'block_account' && rec.channel && !prefs.blocked.includes(rec.channel)) { prefs.blocked.push(rec.channel); prefs.blockedNames = { ...(prefs.blockedNames || {}), [rec.channel]: rec.channelName }; await savePrefs(); }
         try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, at: new Date().toISOString() }) + '\n'); } catch {}
       }
-      stateWrite('feedback.json', feedback);
-      if (UP_URL && UP_TOKEN) upstash(['SET', 'rilzat:feedback', JSON.stringify(feedback)]).catch((e) => console.error('upstash set', e.message));
+      await saveFeedback();
       return send(res, 200, { ok: true, votes: feedback.votes.length });
     }
-    if (u.pathname === '/api/votes') return send(res, 200, Object.fromEntries(feedback.votes.map((v) => [v.key, v.vote])));
-    if (u.pathname === '/api/refresh' && req.method === 'POST') { if (VOTE_KEY && req.headers['x-vote-key'] !== VOTE_KEY) return send(res, 403, { error: 'key' }); await Promise.all([refreshVideos(), refreshNews()]); return send(res, 200, { ok: true }); }
+    if (u.pathname === '/api/signal' && req.method === 'POST') {
+      if (!allowed) return send(res, 403, { error: 'vote key' });
+      const b = await readBody(req, 2000); if (!b) return send(res, 400, { error: 'bad' });
+      if (!['watch', 'skip', 'complete', 'rewatch', 'save', 'unsave', 'share', 'idea', 'more', 'applicable', 'less'].includes(b.type) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
+      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key);
+      if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
+      const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
+      // آخر إشارة من كل نوع لكل فيديو (watch/skip/complete يتبدلو بيناتهم)؛ unsave ينحّي save
+      const VIEW = ['watch', 'skip', 'complete'];
+      signals.items = signals.items.filter((x) => !(x.key === b.key && (x.type === b.type || (VIEW.includes(x.type) && VIEW.includes(b.type)) || (b.type === 'unsave' && x.type === 'save'))));
+      if (b.type !== 'unsave') signals.items.push(rec);
+      signals.items = signals.items.slice(-3000);
+      await saveSignals();
+      try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, signal: true, at: new Date().toISOString() }) + '\n'); } catch {}
+      return send(res, 200, { ok: true });
+    }
+    if (u.pathname === '/api/insights') return !allowed ? send(res, 403, { error: 'auth' }) : send(res, 200, { ...rank.insights(feedback.votes, signals.items, { ...prefs, domainNames: Object.fromEntries(allDomains()) }, cache.videos, Date.now()), domains: allDomains(), blockedNames: prefs.blockedNames || {}, store: store.remote ? 'upstash' : 'local' });
+    if (u.pathname === '/api/prefs') {
+      if (req.method !== 'POST') return allowed ? send(res, 200, prefs) : send(res, 403, { error: 'auth' });
+      if (!allowed) return send(res, 403, { error: 'vote key' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
+      if (b.priority && typeof b.priority === 'object') for (const [d, v] of Object.entries(b.priority)) prefs.priority[d] = Math.max(-2, Math.min(2, Math.round(+v || 0)));
+      if (typeof b.mode === 'string' && rank.MODES[b.mode]) prefs.mode = b.mode;
+      if (b.unblock) prefs.blocked = prefs.blocked.filter((c) => c !== b.unblock);
+      if (b.block && !prefs.blocked.includes(b.block)) prefs.blocked.push(b.block);
+      if (b.unblock) feedback.votes = feedback.votes.filter((v) => !(v.reason === 'block_account' && v.channel === b.unblock));
+      if (b.excludeTopic) { const t = rank.tokens(b.excludeTopic)[0]; if (t && !prefs.excludedTopics.includes(t)) prefs.excludedTopics.push(t); }
+      if (b.includeTopic) prefs.excludedTopics = prefs.excludedTopics.filter((t) => t !== b.includeTopic);
+      if (b.mix && typeof b.mix === 'object') { const m = {}; for (const k of ['matched', 'related', 'discovery', 'test']) if (b.mix[k] != null) m[k] = Math.max(0, Math.min(1, +b.mix[k])); const sum = Object.values({ ...rank.MIX, ...m }).reduce((a, c) => a + c, 0); if (sum > 0.95 && sum < 1.05) prefs.mix = m; }
+      await savePrefs(); if (b.unblock) await saveFeedback();
+      return send(res, 200, prefs);
+    }
+    if (u.pathname === '/api/reset' && req.method === 'POST') { // إعادة ضبط الخوارزمية (مع نسخة احتياطية)
+      if (!allowed) return send(res, 403, { error: 'vote key' });
+      const ts = Date.now();
+      await store.save('backup:' + ts, { feedback, signals, prefs, at: new Date(ts).toISOString() });
+      feedback = { votes: [] }; signals = { items: [] }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
+      await Promise.all([saveFeedback(), saveSignals(), savePrefs()]);
+      return send(res, 200, { ok: true, backup: 'backup:' + ts });
+    }
+    if (u.pathname === '/api/domains') {
+      if (req.method !== 'POST') return send(res, 200, { core: DOMAINS, custom: udomains.list.map(({ videos, ...d }) => ({ ...d, videoCount: (videos || []).length, liveCount: cache.videos.filter((v) => v.domain === d.code).length })) });
+      if (!allowed) return send(res, 403, { error: 'vote key' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
+      if (b.action === 'add' || b.action === 'refresh') {
+        let d = udomains.list.find((x) => x.code === b.code || (b.name && x.name === String(b.name).trim()));
+        if (!d) {
+          const name = String(b.name || '').trim().slice(0, 80); if (name.length < 2) return send(res, 400, { error: 'name' });
+          if (checkRules(name, 'video').hide) return send(res, 400, { error: 'rules', message: 'المجال هذا يخالف القواعد (ربا/سياسة/وعود ربح…)' });
+          const code = b.code && DOMAINS.some(([c]) => c === b.code) ? b.code : 'u_' + Date.now().toString(36);
+          d = { code, name: b.code ? domainName(b.code) : name, keywords: (b.keywords || []).map(String).slice(0, 5), status: 'searching', channels: [], videos: [], paused: false, createdAt: new Date().toISOString() };
+          udomains.list.push(d);
+        } else { d.status = 'searching'; if (b.keywords) d.keywords = b.keywords.map(String).slice(0, 5); }
+        await saveDomains();
+        runDiscovery(d.code, b.name || d.name);
+        return send(res, 202, { ok: true, code: d.code, status: d.status });
+      }
+      const d = udomains.list.find((x) => x.code === b.code); if (!d) return send(res, 404, { error: 'domain' });
+      if (b.action === 'pause') d.paused = true;
+      else if (b.action === 'resume') d.paused = false;
+      else if (b.action === 'delete') { udomains.list = udomains.list.filter((x) => x !== d); cache.videos = cache.videos.filter((v) => v.domain !== d.code || DOMAINS.some(([c]) => c === d.code)); }
+      else if (b.action === 'removeSource') d.channels = (d.channels || []).filter((c) => c.channelId !== b.channelId);
+      else return send(res, 400, { error: 'action' });
+      await saveDomains();
+      return send(res, 200, { ok: true });
+    }
+    if (u.pathname === '/api/votes') return !allowed ? send(res, 403, { error: 'auth' }) : send(res, 200, Object.fromEntries(feedback.votes.map((v) => [v.key, v.vote])));
+    if (u.pathname === '/api/refresh' && req.method === 'POST') { if (!allowed) return send(res, 403, { error: 'key' }); if (!guard.limit(req, 'refresh', 3, 60e3)) return send(res, 429, { error: 'rate' }); await Promise.all([refreshVideos(), refreshNews()]); return send(res, 200, { ok: true }); }
     // static
     let p = path.normalize(decodeURIComponent(u.pathname)).replace(/^(\.\.[/\\])+/, '');
     if (p === '/' || p === '\\') p = '/index.html';
@@ -249,14 +390,28 @@ const server = http.createServer(async (req, res) => {
       if (err) return send(res, 404, 'not found', 'text/plain');
       send(res, 200, data, MIME[path.extname(f)] || 'application/octet-stream', { 'cache-control': p === '/sw.js' ? 'no-cache' : 'public, max-age=300' });
     });
-  } catch (e) { console.error(e); send(res, 500, { error: String(e.message || e) }); }
+  } catch (e) { if (e.code === 413) return send(res, 413, { error: 'too large' }); console.error(e); send(res, 500, { error: 'server' }); }
 });
 
+// اكتشاف مصادر المجال في الخلفية، ومن بعد نحدّثو الفيديوهات باش يوصل المحتوى للصفحة الرئيسية
+async function runDiscovery(code, name) {
+  const d = udomains.list.find((x) => x.code === code); if (!d) return;
+  try {
+    const r = await discover(name, d.keywords || []);
+    const ok = (t) => !checkRules(t || '', 'video').hide;
+    d.channels = r.accepted.filter((c) => ok(c.name)); d.videos = r.videos.filter((v) => ok(v.title)).map((v) => ({ id: v.id, title: v.title, channel: v.channel, channelId: v.channelId, duration: v.duration, published: v.published, views: v.views }));
+    d.queries = r.queries; d.candidates = r.candidates; d.errors = r.errors; const found = d.channels.length || d.videos.length; d.status = found ? 'loading' : 'empty'; d.updatedAt = r.at;
+    // نخلّيو الحالة «loading» حتى يدخلو الفيديوهات للخلاصة فعلا، باش «done» تعني راهم يبانو
+    if (found) { await refreshVideos().catch((e) => console.error('refresh after discovery', e.message)); d.status = 'done'; }
+  } catch (e) { d.status = 'failed'; d.errors = [String(e.message || e)]; }
+  await saveDomains();
+  console.log(`[domain] ${code} ${d.status} channels=${(d.channels || []).length} videos=${(d.videos || []).length}`);
+}
 async function refreshAll() { await Promise.allSettled([refreshVideos(), refreshNews()]); }
-server.listen(PORT, '0.0.0.0', () => {
+loadState().catch((e) => console.error('[state] load', e.message)).finally(() => server.listen(PORT, '0.0.0.0', () => {
   console.log(`ريلزات on http://localhost:${PORT}  (YouTube API key: ${YT_KEY ? 'yes' : 'no'})`);
   refreshAll();
   setInterval(refreshAll, REFRESH_MIN * 60e3);
   fs.watch(path.join(ROOT, 'data'), (ev, f) => { if (f === 'social.json') social = readJSON('data/social.json', { items: [] }); if (f === 'seed.json') seed = readJSON('data/seed.json', seed); });
-  fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); });
-});
+  fs.watch(path.join(ROOT, 'config'), () => { blocklist = readJSON('config/blocklist.json', blocklist); compiledRules = loadRules(blocklist, compiledRules); });
+}));

@@ -7,3 +7,10 @@ data/feedback.jsonl
 .git
 .vote_key
 .private_link
+
+.upstash.env
+data/signals.json
+backups/
+.app_password
+.secrets.env
+test/
