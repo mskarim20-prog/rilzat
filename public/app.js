@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v17 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v18 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -212,7 +212,7 @@ function slideHTML(it, i) {
     <div class="tags" dir="auto">${hashtags(it).map(esc).join(' ')}</div>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
     ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
-    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button></div>
+    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button>${it.value ? `<span class="vchip v-${esc(it.value.grade)}" aria-label="قيمة المحتوى ${+it.value.score} من 100">قيمة ${+it.value.score}</span>` : ''}</div>
     <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}</span>` : ''}</div>
   </div>
   ${yt ? `<div class="ctrl">
@@ -489,6 +489,15 @@ document.addEventListener('click', async (e) => {
     case 'waste-no': wasteClose(); break;
     case 'mydata': openMyData(); break;
     case 'report': openReport(); break;
+    case 'projects': openProjects(); break;
+    case 'pj-open': S._pjOpen = S._pjOpen === b.dataset.id ? null : b.dataset.id; openProjects(); break;
+    case 'pj-new': pjDo(b, { action: 'create', name: b.dataset.n || ($('#pj-name').value || '').trim() }); break;
+    case 'pj-del': if (confirm('نحذفو هاذ المشروع وكل ما فيه؟')) pjDo(b, { action: 'delete', id: b.dataset.id }); break;
+    case 'pj-add': pjDo(b, { action: 'add', id: b.dataset.id, list: b.dataset.l, text: ($('#pj-' + b.dataset.l).value || '').trim() }); break;
+    case 'pj-rm': pjDo(b, { action: 'remove', id: b.dataset.id, list: b.dataset.l, itemId: b.dataset.i }); break;
+    case 'pj-task': pjDo(b, { action: 'task', id: b.dataset.id, text: ($('#pj-task').value || '').trim() }); break;
+    case 'pj-tg': pjDo(b, { action: 'toggle', id: b.dataset.id, itemId: b.dataset.i }); break;
+    case 'pj-kpi': pjDo(b, { action: 'kpi', id: b.dataset.id, name: ($('#pj-kn').value || '').trim(), target: ($('#pj-kt').value || '').replace(/[\s,]/g, ''), current: ($('#pj-kc').value || '').replace(/[\s,]/g, '') }); break;
     case 'cost': openCost(); break;
     case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
     case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
@@ -598,6 +607,7 @@ function openWhy(it) {
   const st = it.stats || {};
   openSheet('ليش جبتلي هذا؟', `<p style="font-size:16px;font-weight:700;line-height:1.7">${esc(it.reason || 'من الحسابات لي تتبعهم')}</p>
     ${it.why ? `<p class="note">علاش يفيدك: ${esc(it.why)}</p>` : ''}
+    ${it.value ? `<div class="set"><div>قيمة المحتوى: <b>${+it.value.score}/100</b><small>${(it.value.reasons || []).map((r) => `${esc(r.text)} ${r.pts > 0 ? '+' : '−'}${Math.abs(+r.pts)}`).join(' · ')}</small></div></div><p class="note">قيمة المحتوى محسوبة بقواعد ثابتة من العنوان والوصف والمدة والمصدر، ماشي من عدد المشاهدات ولا من ذوقك.</p>` : ''}
     <p class="note">المجال: ${esc(DOM_AR[it.domain] || '—')} · ${esc(it.channel || it.account || it.source || '')}${it.curated ? ' · مختار ومراجَع' : ''}</p>
     ${st.asOf ? `<p class="note">الأرقام من ${st.source && st.source.includes('api') ? 'YouTube API' : 'يوتيوب (RSS، ماشي لحظية)'} · ${esc(algiers(st.asOf))} (الجزائر)</p>` : ''}
     ${it.explain ? `<div class="bars">${[['interest', 'اهتمامك', 30], ['value', 'القيمة', 25], ['goals', 'أهدافك', 20], ['cred', 'المصداقية', 15], ['fresh', 'الحداثة', 10]].map(([k, n, w]) => `<div class="bar"><span>${n} <small>${w}%</small></span><i><b style="width:${Math.round((it.explain[k] || 0) * 100)}%"></b></i></div>`).join('')}</div>
@@ -725,6 +735,33 @@ async function openLab(t) {
 }
 const pct = (n) => n == null ? 'جديد' : (n > 0 ? '+' : '') + n + '%';
 const authErr = (e, what) => { if (e && e.status === 403) { S.meta.authed = false; openLogin('دخّل كلمة السر باش تشوف ' + what + '.'); } else toast('ما قدرناش نجيبو ' + what); };
+const PJ_L = [['goals', 'الأهداف'], ['challenges', 'التحديات'], ['opportunities', 'الفرص'], ['decisions', 'القرارات']];
+const PJ_ERR = { name: 'حط اسم', dup: 'المشروع موجود', full: 'وصلت الحد', text: 'اكتب حاجة', kpi: 'المؤشر: اسم + هدف (ماشي 0) + القيمة الحالية', item: 'ما لقيناهش', id: 'ما لقيناهش' };
+async function pjCall(body) {
+  try { return await api('/api/projects', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) { toast(e && e.body && PJ_ERR[e.body.error] ? PJ_ERR[e.body.error] : e && e.status === 403 ? 'دخّل كلمة السر' : 'ما تسجلش'); return null; }
+}
+async function openProjects(open, data) { // ملفات المشاريع والأهداف (F-25/F-21) — تظهر غير كي تتفعّل في السيرفر
+  let d = data; if (!d) { try { d = await api('/api/projects'); } catch (e) { if (e && e.status === 404) return toast('هاذ الميزة مطفية حتى تختار وين تتخزن'); return authErr(e, 'المشاريع'); } }
+  S._pjOpen = open || S._pjOpen || null;
+  const missing = d.templates.filter((t) => !d.projects.some((p) => p.name === t));
+  const pct = (x) => (x == null ? '—' : x + '%');
+  const body = d.projects.map((p) => {
+    const g = p.progress; const isOpen = S._pjOpen === p.id;
+    return `<div class="mrow"><div class="mname"><b>${esc(p.name)}</b><div class="note">التقدم: ${pct(g.overallPct)} · مهام ${pct(g.tasksPct)} · مؤشرات ${pct(g.kpisPct)}</div></div>
+      <div class="nrow"><button class="pill" data-act="pj-open" data-id="${esc(p.id)}" aria-expanded="${isOpen}">${isOpen ? 'سكّر' : 'افتح'}</button><button class="pill" data-act="pj-del" data-id="${esc(p.id)}" aria-label="احذف ${esc(p.name)}">حذف</button></div></div>
+      ${isOpen ? `<div class="pj">${PJ_L.map(([k, n]) => `<h3 class="sh">${n}</h3>${p[k].map((x) => `<div class="set"><div dir="auto">${esc(x.text)}</div><button class="pill" data-act="pj-rm" data-id="${esc(p.id)}" data-l="${k}" data-i="${esc(x.id)}" aria-label="نحّي">✕</button></div>`).join('')}<div class="nrow"><input class="search-in" id="pj-${k}" maxlength="300" placeholder="زيد…" aria-label="زيد ${n}"><button class="pill" data-act="pj-add" data-id="${esc(p.id)}" data-l="${k}">زيد</button></div>`).join('')}
+        <h3 class="sh">المهام</h3>${p.tasks.map((t) => `<div class="set"><label><input type="checkbox" data-act="pj-tg" data-id="${esc(p.id)}" data-i="${esc(t.id)}" ${t.done ? 'checked' : ''}> <span dir="auto">${esc(t.text)}</span></label><button class="pill" data-act="pj-rm" data-id="${esc(p.id)}" data-l="tasks" data-i="${esc(t.id)}" aria-label="نحّي">✕</button></div>`).join('')}<div class="nrow"><input class="search-in" id="pj-task" maxlength="300" placeholder="مهمة جديدة" aria-label="مهمة جديدة"><button class="pill" data-act="pj-task" data-id="${esc(p.id)}">زيد</button></div>
+        <h3 class="sh">المؤشرات</h3>${p.kpis.map((k) => `<div class="set"><div>${esc(k.name)}<small dir="ltr">${+k.current} / ${+k.target}</small></div><button class="pill" data-act="pj-rm" data-id="${esc(p.id)}" data-l="kpis" data-i="${esc(k.id)}" aria-label="نحّي">✕</button></div>`).join('')}
+        <div class="nrow"><input class="search-in" id="pj-kn" maxlength="60" placeholder="المؤشر" aria-label="اسم المؤشر"><input class="search-in" id="pj-kt" inputmode="decimal" dir="ltr" maxlength="15" placeholder="الهدف" aria-label="الهدف"><input class="search-in" id="pj-kc" inputmode="decimal" dir="ltr" maxlength="15" placeholder="الحالي" aria-label="القيمة الحالية"><button class="pill" data-act="pj-kpi" data-id="${esc(p.id)}">سجّل</button></div></div>` : ''}`;
+  }).join('');
+  openSheet('المشاريع والأهداف', `${d.persistent ? '' : '<p class="warn">⚠ معاينة: هاذ البيانات ما تتخزنش دائما (تتمسح كي يعاود السيرفر يبدا). التخزين الدائم يستنى قرارك.</p>'}
+    ${body || '<p class="note">ما كاين حتى مشروع.</p>'}
+    ${missing.length ? `<h3 class="sh">زيد مشروع</h3><div class="nrow">${missing.map((t) => `<button class="pill" data-act="pj-new" data-n="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <div class="nrow"><input class="search-in" id="pj-name" maxlength="60" placeholder="اسم مشروع آخر" aria-label="اسم المشروع"><button class="pill" data-act="pj-new">زيد</button></div>
+    <p class="note">التقدم محسوب من المهام المكملة والمؤشرات لي سجلتها أنت برك. ما كاين حتى محتوى مكتوب مسبقا.</p>`, 'projects');
+}
+async function pjDo(b, body) { const r = await pjCall(body); if (r) openProjects(null, r); }
 async function openReport() { // التقرير الأسبوعي (F-11): أرقام من السيرفر محسوبة من أفعالك
   let d; try { d = await api('/api/report'); } catch (e) { return authErr(e, 'التقرير'); }
   const w = d.week, p = d.previous, SIG = { save: 'حفظ', idea: 'فكرة', applicable: 'قابل للتطبيق', complete: 'كملتو', skip: 'فوّتو', share: 'شاركتو', more: 'زيد كيما هذا', less: 'نقّص' };
@@ -882,12 +919,13 @@ function openSettings() {
     <div class="set"><div>ترجمة عربية تلقائية<small>للفيديوهات لي عنوانها ماهوش بالعربية</small></div><label class="sw"><input type="checkbox" data-set="arDefault" ${S.settings.arDefault ? 'checked' : ''}><span></span></label></div>
     <div class="set"><div>مفتاح التصويت (الرابط الخاص)<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : li ? 'ما يلزمش، راك داخل' : 'ماهوش مسجل') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn" data-act="set-key">دخّلو</button>') : ''}</div>
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
+    ${S.meta && S.meta.features && S.meta.features.projects ? '<div class="set"><div>🗂 المشاريع والأهداف<small>ملف لكل مشروع: أهداف، تحديات، فرص، مهام، قرارات، مؤشرات</small></div><button class="btn" data-act="projects">افتح</button></div>' : ''}
     <div class="set"><div>📊 التقرير الأسبوعي<small>أرقام آخر 7 أيام من أفعالك، مقارنة بالأسبوع لي فات، واقتراحات</small></div><button class="btn" data-act="report">افتح</button></div>
     <div class="set"><div>💵 التكاليف<small>سقف الصرف والخدمات المستعملة (كلها مجانية دركا)</small></div><button class="btn" data-act="cost">افتح</button></div>
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v17</p>`, 'settings');
+    <p class="note">ريلزات v18</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

@@ -1,6 +1,6 @@
 // ريلزات — service worker (بدّل الرقم كي تبدل الواجهة)
-const V = 'rilzat-v17';
-const SHELL = ['/', '/index.html', '/app.css?v=17', '/app.js?v=17', '/waste.js?v=17', '/manifest.json', '/icons/icon-192.png'];
+const V = 'rilzat-v18';
+const SHELL = ['/', '/index.html', '/app.css?v=18', '/app.js?v=18', '/waste.js?v=18', '/manifest.json', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'rilzat-fonts').map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', (e) => {
