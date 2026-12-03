@@ -54,3 +54,9 @@ test('UI wiring: toggleSave/unsave sync to server, merge on boot and after login
   const app = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
   for (const t of ["savedRemote({ op: 'add', item: S.saved[0] })", "savedRemote({ op: 'remove', key: it.key })", "savedRemote({ op: 'remove', key: b.dataset.k })", "op: 'merge', items: local", 'renderAll();\n  pullSaved();', '(المجالات والروابط والمحفوظات يبقاو)']) assert.ok(app.includes(t), t);
 });
+
+test('login: feed refresh failure is surfaced (review #16 backlog), not swallowed', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
+  assert.ok(!app.includes("try { await loadFeeds(); renderAll(); } catch {} pullSaved();"), 'empty catch removed');
+  assert.ok(app.includes("دخلت، بصح الفيد ما تجددش"));
+});
