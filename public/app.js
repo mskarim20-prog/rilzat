@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v16 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v17 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -105,10 +105,14 @@ function wasteCheck(it, ms) {
   S._hist = (S._hist || []).concat([it]).slice(-5);
   const why = Waste.check(S._hist); if (!why) return;
   S._wasteShown = true;
-  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'اقتراح');
-  el.innerHTML = `<p>${why === 'channel' ? 'شفت 3 فيديوهات متتالية من نفس الحساب.' : 'شفت 3 فيديوهات متتالية في نفس الموضوع.'} نبدّلو لحاجة مختلفة؟</p><div class="nrow"><button class="pill on save" data-act="waste-go">إيه، بدّل</button><button class="pill" data-act="waste-no">عادي، كمّل</button></div>`;
+  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-label', 'اقتراح'); el.setAttribute('aria-describedby', 'waste-msg');
+  S._wasteFocus = document.activeElement;
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { el.querySelector('[data-act=waste-no]').click(); } });
+  el.innerHTML = `<p id="waste-msg">${why === 'channel' ? 'شفت 3 فيديوهات متتالية من نفس الحساب.' : 'شفت 3 فيديوهات متتالية في نفس الموضوع.'} نبدّلو لحاجة مختلفة؟</p><div class="nrow"><button class="pill on save" data-act="waste-go">إيه، بدّل</button><button class="pill" data-act="waste-no">عادي، كمّل</button></div>`;
   document.body.appendChild(el);
+  el.querySelector('[data-act=waste-go]').focus({ preventScroll: true });
 }
+function wasteClose() { document.querySelector('.waste')?.remove(); const f = S._wasteFocus; S._wasteFocus = null; if (f && f.focus && document.contains(f)) f.focus({ preventScroll: true }); }
 function watchEnd() {
   const w = S.watch; if (!w) return; S.watch = null;
   try { wasteCheck(w.it, w.ms); } catch {}
@@ -481,13 +485,16 @@ document.addEventListener('click', async (e) => {
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
     case 'manage-domains': openManage(); break;
     case 'social': openSocial(); break;
-    case 'waste-go': { const last = (S._hist || []).slice(-1)[0]; const j = window.Waste ? Waste.nextDifferent(S.list, S.idx, last) : -1; document.querySelector('.waste')?.remove(); if (j > 0) goTo(j); else toast('ما لقيناش حاجة مختلفة دركا'); break; }
-    case 'waste-no': document.querySelector('.waste')?.remove(); break;
+    case 'waste-go': { const last = (S._hist || []).slice(-1)[0]; const j = window.Waste ? Waste.nextDifferent(S.list, S.idx, last) : -1; wasteClose(); if (j > 0) goTo(j); else toast('ما لقيناش حاجة مختلفة دركا'); break; }
+    case 'waste-no': wasteClose(); break;
     case 'mydata': openMyData(); break;
+    case 'report': openReport(); break;
+    case 'cost': openCost(); break;
     case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
     case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
     case 'lab': openLab(b.dataset.t || 'project'); break;
     case 'lab-run': labRun(); break;
+    case 'ex-run': exRun(); break;
     case 'lab-cmp': labCompare(); break;
     case 'lab-run-cmp': labRunCmp(); break;
     case 'so-add': soAdd(); break;
@@ -695,10 +702,16 @@ const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
 const DZD = (x) => (x == null ? '—' : Math.round(x).toLocaleString('fr-DZ') + ' دج');
 const LAB_F = [['capital', 'رأس المال الأولي (دج)'], ['fixed', 'تكاليف ثابتة شهريا (كراء، أجور…)'], ['price', 'سعر بيع الوحدة'], ['unitCost', 'تكلفة الوحدة (شراء/إنتاج)'], ['units', 'عدد الوحدات المتوقع شهريا']];
 async function openLab(t) {
-  const tabs = `<div class="nrow" role="tablist">${[['project', 'مشروع'], ['compare', 'مقارنة خيارات'], ['progress', 'تطوري']].map(([k, n]) => `<button class="pill ${t === k ? 'on save' : ''}" role="tab" aria-selected="${t === k}" data-act="lab" data-t="${k}">${n}</button>`).join('')}</div>`;
+  const tabs = `<div class="nrow" role="tablist">${[['project', 'مشروع'], ['compare', 'مقارنة خيارات'], ['experiment', 'تجربة'], ['progress', 'تطوري']].map(([k, n]) => `<button class="pill ${t === k ? 'on save' : ''}" role="tab" aria-selected="${t === k}" data-act="lab" data-t="${k}">${n}</button>`).join('')}</div>`;
   if (t === 'project') return openSheet('المختبر', `${tabs}${LAB_F.map(([k, n]) => `<label class="note" for="lab-${k}">${n}</label><input id="lab-${k}" class="search-in" inputmode="decimal" dir="ltr" maxlength="15">`).join('')}
     <button class="btn red" style="width:100%;margin-top:10px" data-act="lab-run">احسب</button><div id="lab-out" aria-live="polite"></div>
     <p class="note">حساب تقديري بأرقامك أنت، ما يتسجل والو. ماشي نصيحة مالية ولا وعد بربح، وما فيه حتى فائدة (ربا).</p>`, 'lab');
+  if (t === 'experiment') return openSheet('المختبر', `${tabs}<p class="note">قارن نتيجة تجربة بالتوقع: الهدف، واش حققت حتى دركا، الميزانية والمدة. ما يتسجل والو.</p>
+    <input id="ex-name" class="search-in" placeholder="التجربة (مثلا: إعلان فيسبوك لكاميرات WiFi)" maxlength="120" aria-label="اسم التجربة">
+    <input id="ex-metric" class="search-in" style="margin-top:8px" placeholder="المؤشر (مثلا: عدد الطلبات)" maxlength="80" aria-label="المؤشر">
+    ${EX_F.map(([k, n]) => `<label class="note" for="ex-${k}">${n}</label><input id="ex-${k}" class="search-in" inputmode="decimal" dir="ltr" maxlength="15">`).join('')}
+    <label class="note"><input type="checkbox" id="ex-lower"> الأقل أحسن (مثلا تكلفة الطلب)</label>
+    <button class="btn red" style="width:100%;margin-top:10px" data-act="ex-run">قارن</button><div id="ex-out" aria-live="polite"></div>`, 'lab');
   if (t === 'compare') return openSheet('المختبر', `${tabs}<p class="note">كل خيار في سطر (2 حتى 9). كل معيار في سطر بالشكل «المعيار: الوزن من 0 حتى 10». من بعد عمّر النقاط (0 حتى 10، الأعلى = أحسن؛ للمخاطرة: الأعلى = أقل مخاطرة).</p>
     <textarea id="cmp-o" class="search-in" rows="3" placeholder="مثلا:\nمحل كاميرات\nبيع أونلاين"></textarea>
     <textarea id="cmp-c" class="search-in" rows="3" style="margin-top:8px" placeholder="مثلا:\nالربح المتوقع: 8\nالمخاطرة: 6\nالوقت لي يطلب: 4"></textarea>
@@ -709,6 +722,44 @@ async function openLab(t) {
   $('#sheet-body').innerHTML = `${tabs}<div class="set"><div>آخر 8 أسابيع<small>${T.ideas} فكرة مشروع · ${T.applicable} قابل للتطبيق · ${T.saves} حفظ · ${T.completes} كملتهم · ${T.likes} عجبني · ${T.dislikes} ماعجبنيش</small></div></div>
     <div class="bars" role="img" aria-label="نشاطك المفيد كل أسبوع">${d.weeks.map((w) => { const v = w.idea + w.applicable + w.save + w.complete; return `<div class="bar" title="${esc(w.weekStart)}: ${v}"><i style="height:${Math.round((v / max) * 100)}%"></i><small>${esc(w.weekStart.slice(5))}</small></div>`; }).join('')}</div>
     <h3 class="sh">وين جات الفايدة (آخر 30 يوم)</h3><p class="note">${d.topDomains30d.length ? d.topDomains30d.map(([k, n]) => esc((S.meta.domains.find(([c]) => c === k) || [k, k])[1]) + ' ' + n).join(' · ') : '—'}</p><p class="note">${esc(d.note)}</p>`;
+}
+const pct = (n) => n == null ? 'جديد' : (n > 0 ? '+' : '') + n + '%';
+const authErr = (e, what) => { if (e && e.status === 403) { S.meta.authed = false; openLogin('دخّل كلمة السر باش تشوف ' + what + '.'); } else toast('ما قدرناش نجيبو ' + what); };
+async function openReport() { // التقرير الأسبوعي (F-11): أرقام من السيرفر محسوبة من أفعالك
+  let d; try { d = await api('/api/report'); } catch (e) { return authErr(e, 'التقرير'); }
+  const w = d.week, p = d.previous, SIG = { save: 'حفظ', idea: 'فكرة', applicable: 'قابل للتطبيق', complete: 'كملتو', skip: 'فوّتو', share: 'شاركتو', more: 'زيد كيما هذا', less: 'نقّص' };
+  openSheet('التقرير الأسبوعي', `<p class="note">من ${esc(algiers(d.from))} حتى ${esc(algiers(d.to))} (الجزائر)</p>
+    <table class="lab"><thead><tr><th></th><th>هاذ الأسبوع</th><th>لي فات</th><th>الفرق</th></tr></thead><tbody>
+      <tr><td>عجبني</td><td>${+w.likes}</td><td>${+p.likes}</td><td dir="ltr">${pct(d.change.likes)}</td></tr>
+      <tr><td>ماعجبنيش</td><td>${+w.dislikes}</td><td>${+p.dislikes}</td><td></td></tr>
+      <tr><td>مفيد (فكرة/تطبيق/حفظ)</td><td>${+w.useful}</td><td>${+p.useful}</td><td dir="ltr">${pct(d.change.useful)}</td></tr>
+      <tr><td>دقايق مشاهدة</td><td>${+w.watchMinutes}</td><td>${+p.watchMinutes}</td><td dir="ltr">${pct(d.change.watchMinutes)}</td></tr>
+      <tr><td>أيام نشطة</td><td>${+w.activeDays}/7</td><td>${+p.activeDays}/7</td><td></td></tr></tbody></table>
+    <p class="note">${Object.entries(SIG).map(([k, n]) => `${n} ${+w.signals[k] || 0}`).join(' · ')}${w.completionRate != null ? ` · نسبة الإكمال ${Math.round(w.completionRate * 100)}%` : ''}</p>
+    <h3 class="sh">وين جات الفايدة</h3><p class="note">${d.topDomains.length ? d.topDomains.map((x) => `${esc(x.name)}: ${+x.useful} مفيد، ${+x.like} 👍، ${+x.dislike} 👎`).join('<br>') : '—'}</p>
+    <h3 class="sh">أكثر حسابات فادوك</h3><p class="note">${d.topChannels.length ? d.topChannels.map((x) => `${esc(x.name)} (${+x.useful})`).join(' · ') : '—'}</p>
+    <h3 class="sh">اقتراحات (حسب القيمة ثم التكلفة)</h3>${d.suggestions.map((x) => `<div class="set"><div dir="auto">${esc(x.text)}<small>${'★'.repeat(x.value)} · ${x.needsApproval ? 'يحتاج موافقتك' : x.cost === 0 ? '0$' : ''}</small></div></div>`).join('')}
+    <h3 class="sh">وظائف ما استعملتهاش</h3>${d.unused.length ? d.unused.map((x) => `<div class="set"><div>${esc(x.name)}<small>${esc(x.hint)}</small></div></div>`).join('') : '<p class="note">استعملت كلش 👍</p>'}
+    <p class="note">${esc(d.note)}</p>`, 'report');
+}
+async function openCost() { // لوحة التكلفة (F-22)
+  let d; try { d = await api('/api/cost'); } catch (e) { return authErr(e, 'التكاليف'); }
+  const b = d.budget; const by = Object.entries(b.byService || {});
+  openSheet('التكاليف', `<div class="set"><div>هاذ الشهر (${esc(b.month)})<small>${b.known === false ? 'العدّاد ما جاوبش دركا' : `مصروف: ${(+b.spentUsd).toFixed(2)}$ من سقف ${(+b.capUsd).toFixed(2)}$`}</small></div>${b.freeOnly ? '<span class="badge">مجاني برك</span>' : ''}</div>
+    ${by.length ? `<p class="note">${by.map(([k, v]) => `${esc(k)}: ${(+v).toFixed(3)}$`).join(' · ')}</p>` : ''}
+    <p class="note">${esc(d.note)}</p>
+    <h3 class="sh">الخدمات</h3>${d.services.map((x) => `<div class="set"><div>${esc(x.name)}<small>${esc(x.note)}</small></div><span class="badge"${x.status === 'off' ? ' style="opacity:.6"' : ''}>${esc(x.plan)}</span></div>`).join('')}`, 'cost');
+}
+const EX_F = [['target', 'الهدف (قيمة المؤشر في آخر المدة)'], ['actual', 'المحقق حتى دركا'], ['budget', 'الميزانية (دج)'], ['spent', 'المصروف حتى دركا (دج)'], ['days', 'مدة التجربة (أيام)'], ['elapsed', 'الأيام لي فاتو'], ['stopBelowPct', 'شرط الإيقاف: % من المتوقع (افتراضي 50)']];
+const EX_V = { continue: ['✅ كمّل', 'النتيجة في الطريق أو فوق المتوقع'], watch: ['👀 راقب', 'تحت المتوقع شوية، ما وصلتش لشرط الإيقاف'], stop: ['⛔ وقّف', ''], success: ['🎯 نجحت', 'وصلت الهدف'], fail: ['✖ ما نجحتش', 'المدة كملت والهدف ما توصلش'] };
+async function exRun() {
+  const body = { kind: 'experiment', name: $('#ex-name').value, metric: $('#ex-metric').value, higherIsBetter: !$('#ex-lower').checked };
+  for (const [k] of EX_F) body[k] = ($('#ex-' + k).value || '').replace(/[\s,]/g, '');
+  if (body.stopBelowPct === '') delete body.stopBelowPct;
+  let r; try { r = await api('/api/lab', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { $('#ex-out').innerHTML = `<p class="warn">${e && e.status === 403 ? 'دخّل كلمة السر' : 'راجع الأرقام (أرقام موجبة، والأيام لي فاتو ما يفوتوش المدة)'}</p>`; return; }
+  const [v, why] = EX_V[r.verdict] || [r.verdict, ''];
+  $('#ex-out').innerHTML = `<div class="set"><div><b>${v}</b><small>${esc(r.reasons.length ? r.reasons.join(' · ') : why)}</small></div></div>
+    <table class="lab"><tbody><tr><td>المحقق من الهدف</td><td>${r.achievedPct == null ? '—' : r.achievedPct + '%'}</td></tr><tr><td>المتوقع عند هاذ الوقت</td><td>${r.expectedPct}%</td></tr><tr><td>الفرق</td><td dir="ltr">${r.gapPct == null ? '—' : (r.gapPct > 0 ? '+' : '') + r.gapPct + '%'}</td></tr><tr><td>الميزانية المصروفة</td><td>${r.budgetPct == null ? '—' : r.budgetPct + '%'}</td></tr><tr><td>الباقي</td><td dir="ltr">${DZD(r.remainingBudget)}</td></tr></tbody></table><p class="note">${esc(r.note)}</p>`;
 }
 async function labRun() {
   const body = { kind: 'project' }; for (const [k] of LAB_F) body[k] = ($('#lab-' + k).value || '').replace(/[\s,]/g, '');
@@ -762,7 +813,7 @@ async function soAdd() {
 }
 const WT_KEYS = [['interest', 'اهتمامك'], ['value', 'القيمة'], ['goals', 'أهدافك'], ['cred', 'المصداقية'], ['fresh', 'الحداثة']];
 const TRUST_AR = { high: 'موثوق', normal: 'عادي', low: 'ضعيف الثقة' };
-const actTxt = (a) => !a || a.state === 'unknown' ? 'النشاط: ما نعرفوش بعد' : a.state === 'dormant' ? `خامل: آخر فيديو قبل ${a.days} يوم` : `نشط: آخر فيديو قبل ${a.days} يوم`;
+const actTxt = (a) => !a || a.state === 'unknown' ? 'النشاط: ما نعرفوش بعد' : a.state === 'dormant' ? `خامل: آخر فيديو قبل ${a.days} يوم` : a.days < 1 ? 'نشط: نشر فيديو اليوم' : `نشط: آخر فيديو قبل ${a.days} يوم`;
 async function openSources(code) {
   let r; try { r = await api('/api/sources?domain=' + encodeURIComponent(code)); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو المصادر'); return; }
   const rows = r.sources.map((x) => {
@@ -831,10 +882,12 @@ function openSettings() {
     <div class="set"><div>ترجمة عربية تلقائية<small>للفيديوهات لي عنوانها ماهوش بالعربية</small></div><label class="sw"><input type="checkbox" data-set="arDefault" ${S.settings.arDefault ? 'checked' : ''}><span></span></label></div>
     <div class="set"><div>مفتاح التصويت (الرابط الخاص)<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : li ? 'ما يلزمش، راك داخل' : 'ماهوش مسجل') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn" data-act="set-key">دخّلو</button>') : ''}</div>
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
+    <div class="set"><div>📊 التقرير الأسبوعي<small>أرقام آخر 7 أيام من أفعالك، مقارنة بالأسبوع لي فات، واقتراحات</small></div><button class="btn" data-act="report">افتح</button></div>
+    <div class="set"><div>💵 التكاليف<small>سقف الصرف والخدمات المستعملة (كلها مجانية دركا)</small></div><button class="btn" data-act="cost">افتح</button></div>
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v16</p>`, 'settings');
+    <p class="note">ريلزات v17</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

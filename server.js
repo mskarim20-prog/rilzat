@@ -13,6 +13,8 @@ const auth = require('./lib/auth');
 const guard = require('./lib/guard');
 const D = require('./lib/domains');
 const budget = require('./lib/budget');
+const BK = require('./lib/backup');
+const REP = require('./lib/report');
 const SO = require('./lib/social');
 const FIN = require('./lib/finance');
 
@@ -449,11 +451,11 @@ const server = http.createServer(async (req, res) => {
       const b = await readBody(req); if (!b || typeof b.key !== 'string' || !backups.list.some((x) => x.key === b.key)) return send(res, 404, { error: 'backup' });
       return withLock(async () => {
         let data; try { data = await store.load(b.key, null); } catch { return send(res, 503, { ok: false, error: 'store', persisted: false }); }
-        if (!data || !data.feedback || !Array.isArray(data.feedback.votes) || !data.signals || !Array.isArray(data.signals.items) || !data.prefs || typeof data.prefs !== 'object') return send(res, 422, { ok: false, error: 'backup-invalid' });
+        const v = BK.validate(data, { modes: rank.MODES, codeOk: validDomainCode }); if (!v.ok) return send(res, 422, { ok: false, error: 'backup-invalid', reason: v.error });
         const cur = await makeBackup(); if (!cur) return send(res, 503, { ok: false, error: 'backup', persisted: false }); // الاسترجاع نفسو قابل للرجوع
         return txLocked(res, ['feedback', 'signals', 'prefs', 'backups'], () => {
           const after = indexBackup(cur);
-          feedback = { votes: data.feedback.votes }; signals = { items: data.signals.items }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...data.prefs };
+          feedback = v.feedback; signals = v.signals; prefs = v.prefs;
           return { ok: true, body: { ok: true, restored: b.key, backupOfCurrent: cur, votes: feedback.votes.length, persisted: true }, after };
         });
       });
@@ -533,9 +535,15 @@ const server = http.createServer(async (req, res) => {
       if (!canSettings) return send(res, 403, { error: 'auth' });
       if (!guard.limit(req, 'lab', 60, 60e3)) return send(res, 429, { error: 'rate' });
       const b = await readBody(req, 8000); if (!b) return send(res, 400, { error: 'bad' });
-      const r = b.kind === 'project' ? FIN.project(b) : b.kind === 'compare' ? FIN.compare(b) : { ok: false, error: 'kind' };
+      const r = b.kind === 'project' ? FIN.project(b) : b.kind === 'compare' ? FIN.compare(b) : b.kind === 'experiment' ? FIN.experiment(b) : { ok: false, error: 'kind' };
       return send(res, r.ok ? 200 : 400, r);
     }
+    if (u.pathname === '/api/cost') { // لوحة التكلفة (F-22): السقف والصرف من العدّاد، والخدمات من config/services.json — قراءة برك
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      let svc = []; try { svc = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'services.json'), 'utf8')).services || []; } catch {}
+      return send(res, 200, { budget: await budget.status(), services: svc, note: 'السقف 0$ = ما يتصرف حتى دورو: أي نداء مدفوع يترفض قبل ما يتبعث. تبديل السقف قرار المالك برك (config/budget.json).' });
+    }
+    if (u.pathname === '/api/report') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, REP.weekly(feedback.votes, signals.items, { prefs, social: usocial, backups, domainNames: Object.fromEntries(allDomains()) }, Date.now()));
     if (u.pathname === '/api/progress') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, FIN.progress(feedback.votes, signals.items, Date.now()));
     if (u.pathname === '/api/social') {
       if (!canSettings) return send(res, 403, { error: 'auth' });

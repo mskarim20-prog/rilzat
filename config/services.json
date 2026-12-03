@@ -1,0 +1,15 @@
+{
+  "_note": "قائمة الخدمات لي يستعملها التطبيق أو يقدر يستعملها. ما فيها حتى سعر مخترع: «مجاني» = الخطة المجانية لي راهي مستعملة دركا؛ «غير موصول» = ما كاش مفتاح، وتشغيلها يحتاج موافقة المالك. الصرف الحقيقي يتحسب من lib/budget.js برك.",
+  "services": [
+    { "id": "render", "name": "Render (الاستضافة)", "status": "used", "plan": "مجاني", "note": "يرقد بعد 15 دقيقة بلا استعمال. الترقية للخطة المدفوعة قرار المالك." },
+    { "id": "upstash", "name": "Upstash Redis (التخزين الدائم)", "status": "used", "plan": "مجاني", "note": "التصويتات والإشارات والتفضيلات والنسخ الاحتياطية." },
+    { "id": "youtube-rss", "name": "YouTube RSS", "status": "used", "plan": "مجاني بلا مفتاح", "note": "الفيديوهات والأرقام ماشي لحظية." },
+    { "id": "news-rss", "name": "Google News RSS", "status": "used", "plan": "مجاني بلا مفتاح", "note": "الأخبار." },
+    { "id": "tiktok-oembed", "name": "TikTok oEmbed", "status": "used", "plan": "مجاني بلا مفتاح", "note": "التحقق من روابط TikTok لي تزيدها." },
+    { "id": "github", "name": "GitHub", "status": "used", "plan": "مجاني", "note": "المستودع ومراجعات ChatGPT." },
+    { "id": "youtube-api", "name": "YouTube Data API", "status": "off", "plan": "غير موصول", "note": "التعليقات المباشرة واكتشاف القنوات. يحتاج مفتاح وموافقتك." },
+    { "id": "gemini", "name": "Gemini (ذكاء اصطناعي)", "status": "off", "plan": "غير موصول", "note": "«كيفاش نستفاد؟». كل نداء لازم يمر على سقف الصرف." },
+    { "id": "comtrade", "name": "UN Comtrade", "status": "off", "plan": "غير موصول", "note": "رادار الفرص (بيانات الاستيراد). يحتاج مفتاح وموافقتك." },
+    { "id": "meta", "name": "Meta oEmbed (Instagram/Facebook)", "status": "off", "plan": "غير موصول", "note": "التحقق من روابط Instagram وFacebook. يحتاج مفتاح تطبيق Meta وموافقتك." }
+  ]
+}
