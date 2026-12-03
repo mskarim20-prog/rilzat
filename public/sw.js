@@ -1,6 +1,6 @@
 // ريلزات — service worker (بدّل الرقم كي تبدل الواجهة)
-const V = 'rilzat-v25';
-const SHELL = ['/', '/index.html', '/app.css?v=25', '/app.js?v=25', '/waste.js?v=25', '/manifest.json', '/icons/icon-192.png'];
+const V = 'rilzat-v26';
+const SHELL = ['/', '/index.html', '/app.css?v=26', '/app.js?v=26', '/waste.js?v=26', '/manifest.json', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'rilzat-fonts').map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', (e) => {
@@ -13,7 +13,7 @@ self.addEventListener('fetch', (e) => {
   if (u.origin !== location.origin) return;
   if (u.pathname.startsWith('/api/') || u.pathname === '/healthz') { // الشبكة أولا، والكاش كي ما كانش نت
     if (u.pathname === '/healthz') return;
-    e.respondWith(fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(V).then((ca) => ca.put(req, c)); } return r; }).catch(() => caches.match(req)));
+    e.respondWith(fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(V).then((ca) => ca.put(req, c)); } return r; }).catch(() => caches.match(req).then((m) => m || new Response('{"ok":false,"error":"offline"}', { status: 503, headers: { 'content-type': 'application/json' } }))));
     return;
   }
   if (req.mode === 'navigate') { // الصفحة: من الكاش فورا (باش تبان شاشة البداية حتى كي السيرفر راقد)

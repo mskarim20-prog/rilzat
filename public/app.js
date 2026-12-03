@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v25 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v26 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -160,7 +160,7 @@ async function boot() {
     }
   }
   S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
-  try { await loadFeeds(); }
+  try { await loadFeeds(t0); }
   catch (e) { clearInterval(tick); msg.textContent = 'السيرفر فاق بصح ما جاش الفيد. عاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
   clearInterval(tick);
   const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
@@ -170,9 +170,24 @@ async function boot() {
 }
 $('#splash-retry').addEventListener('click', boot);
 
-async function loadFeeds() {
-  const [v, n] = await Promise.all([api('/api/feed?tab=videos', feedOpt(), 25000), api('/api/feed?tab=news', feedOpt(), 25000)]);
-  S.items.videos = Array.isArray(v) ? v : []; S.items.news = Array.isArray(n) ? n : [];
+// الفيد بعد ما يفيق السيرفر (Render المجاني): أول طلبات تقدر تطيح ولا تبطى (السيرفر قاعد يجدد الفيديوهات). نعاودو حتى 4 مرات (~2 دقايق) بدل ما نوقفو من أول فشل.
+// الأخبار وحدها ما توقفش الفيد: إذا طاحت نخليو القديمة وتتجدد وحدها كل 10 دقايق.
+const retryable = (e) => !e || !e.status || e.status >= 500 || e.status === 429;
+async function loadFeeds(t0 = Date.now(), tries = 4) {
+  let wait = 2000, last = null;
+  for (let i = 0; i < tries; i++) {
+    const [v, n] = await Promise.allSettled([api('/api/feed?tab=videos', feedOpt(), 45000), api('/api/feed?tab=news', feedOpt(), 45000)]);
+    if (v.status === 'fulfilled' && Array.isArray(v.value)) {
+      S.items.videos = v.value;
+      if (n.status === 'fulfilled' && Array.isArray(n.value)) S.items.news = n.value; else setTimeout(() => toast('الأخبار ما جاتش درك، تتجدد وحدها'), 2200);
+      return;
+    }
+    last = v.status === 'rejected' ? v.reason : new Error('bad feed');
+    if (!retryable(last) || i === tries - 1 || Date.now() - t0 > 120000) break;
+    const m = $('#splash-msg'); if (m && !$('#splash').classList.contains('hidden')) m.textContent = 'السيرفر فاق، نجيبو الفيد…';
+    await new Promise((r) => setTimeout(r, wait)); wait = Math.min(8000, wait * 2);
+  }
+  throw last || new Error('feed');
 }
 // فلتر الموضوع (F-31): نضغط على موضوع (من «علاش هذا؟» ولا من خريطة المواضيع) يبقاو غير العناصر لي فيها هاذ الموضوع. للجلسة برك.
 const topicOk = (i) => !S.topic || (i.entities || []).some((e) => e.k === S.topic.k);
@@ -970,7 +985,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v25</p>`, 'settings');
+    <p class="note">ريلزات v26</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
