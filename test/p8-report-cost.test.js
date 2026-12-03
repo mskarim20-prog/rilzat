@@ -98,5 +98,5 @@ test('API: report and cost are owner-only, numbers match posted votes, services 
 
 test('UI: report and cost sheets wired in settings', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
-  for (const t of ["case 'report': openReport()", "case 'cost': openCost()", 'data-act="report"', 'data-act="cost"', "api('/api/report')", "api('/api/cost')"]) assert.ok(app.includes(t), t);
+  for (const t of ['جودة لي تتفرج فيه', "case 'report': openReport()", "case 'cost': openCost()", 'data-act="report"', 'data-act="cost"', "api('/api/report')", "api('/api/cost')"]) assert.ok(app.includes(t), t);
 });

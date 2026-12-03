@@ -16,6 +16,9 @@ const budget = require('./lib/budget');
 const BK = require('./lib/backup');
 const REP = require('./lib/report');
 const PJ = require('./lib/projects');
+const VAL = require('./lib/value');
+// قيمة عنصر بالمفتاح (للتقرير): من الكاش الحالي برك؛ العناصر لي خرجو من الكاش ما يتحسبوش (ما نخترعوش)
+function valueLookup() { const m = new Map(); for (const v of cache.videos || []) m.set(itemKey(v), v); return (k) => { const it = m.get(k); return it ? VAL.valueScore(it).score : null; }; }
 const PROJ = PJ.adapterFrom(process.env); // مطفي افتراضيا؛ التخزين قرار المالك (#6)
 const SO = require('./lib/social');
 const FIN = require('./lib/finance');
@@ -558,7 +561,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, ...PJ.view(r.data), persistent: A.persistent, store: A.kind });
       });
     }
-    if (u.pathname === '/api/report') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, REP.weekly(feedback.votes, signals.items, { prefs, social: usocial, backups, domainNames: Object.fromEntries(allDomains()) }, Date.now()));
+    if (u.pathname === '/api/report') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, REP.weekly(feedback.votes, signals.items, { prefs, social: usocial, backups, domainNames: Object.fromEntries(allDomains()), valueByKey: valueLookup() }, Date.now()));
     if (u.pathname === '/api/progress') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, FIN.progress(feedback.votes, signals.items, Date.now()));
     if (u.pathname === '/api/social') {
       if (!canSettings) return send(res, 403, { error: 'auth' });

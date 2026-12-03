@@ -53,3 +53,21 @@ test('UI shows value chip and reasons in «ليش هذا؟»; eval script exists
   assert.ok(app.includes('class="vchip v-${esc(it.value.grade)}"') && app.includes('قيمة المحتوى: <b>${+it.value.score}/100</b>'));
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'value-eval.js')));
 });
+
+test('valueScore defensive guard: undefined/garbage input never throws', () => {
+  for (const x of [undefined, null, 5, 'x', [], {}]) { const r = valueScore(x); assert.ok(r.score >= 0 && r.score <= 100 && Array.isArray(r.reasons)); }
+  assert.deepStrictEqual(valueScore(null), { score: 0, grade: 'low', reasons: [] });
+  assert.ok(valueScore({ title: 'Supplier negotiation guide', duration: 1300 }, 'not-features').score > 0, 'bad f falls back to features()');
+});
+
+test('weekly report: content quality from ValueScore matches a hand count; unknown items not counted', () => {
+  const R = require('../lib/report'); const NOW = Date.parse('2026-12-03T10:00:00Z'); const D = 864e5;
+  const VAL = { a: 80, b: 40, c: 90, d: 20 };
+  const votes = [{ key: 'a', vote: 'like', ts: NOW - D }, { key: 'c', vote: 'like', ts: NOW - D }, { key: 'd', vote: 'dislike', reason: 'shallow', ts: NOW - D }, { key: 'gone', vote: 'like', ts: NOW - D }, { key: 'b', vote: 'like', ts: NOW - 9 * D }];
+  const sig = [{ key: 'a', type: 'watch', ms: 600000, ts: NOW - D }, { key: 'b', type: 'watch', ms: 1200000, ts: NOW - D }, { key: 'b', type: 'save', ts: NOW - D }, { key: 'gone', type: 'watch', ms: 999999, ts: NOW - D }];
+  const r = R.weekly(votes, sig, { valueByKey: (k) => (k in VAL ? VAL[k] : null) }, NOW);
+  assert.deepStrictEqual(r.quality.liked, { avg: Math.round((80 + 90 + 40) / 3), n: 3 }, 'likes a,c + save b; old like and unknown item excluded');
+  assert.deepStrictEqual(r.quality.disliked, { avg: 20, n: 1 });
+  assert.strictEqual(r.quality.highValueWatchPct, Math.round((600000 / 1800000) * 100), 'only known items, ≥70 counts as high');
+  assert.strictEqual(R.weekly(votes, sig, {}, NOW).quality, null, 'no lookup ⇒ no quality section (nothing invented)');
+});

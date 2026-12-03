@@ -773,6 +773,7 @@ async function openReport() { // التقرير الأسبوعي (F-11): أرق�
       <tr><td>دقايق مشاهدة</td><td>${+w.watchMinutes}</td><td>${+p.watchMinutes}</td><td dir="ltr">${pct(d.change.watchMinutes)}</td></tr>
       <tr><td>أيام نشطة</td><td>${+w.activeDays}/7</td><td>${+p.activeDays}/7</td><td></td></tr></tbody></table>
     <p class="note">${Object.entries(SIG).map(([k, n]) => `${n} ${+w.signals[k] || 0}`).join(' · ')}${w.completionRate != null ? ` · نسبة الإكمال ${Math.round(w.completionRate * 100)}%` : ''}</p>
+    ${d.quality ? `<h3 class="sh">جودة لي تتفرج فيه (قيمة المحتوى /100)</h3><p class="note">لي عجبوك/حفظتهم: ${d.quality.liked ? `${+d.quality.liked.avg} (${+d.quality.liked.n})` : '—'} · لي رفضتهم: ${d.quality.disliked ? `${+d.quality.disliked.avg} (${+d.quality.disliked.n})` : '—'} · وقت المشاهدة على محتوى عالي القيمة: ${d.quality.highValueWatchPct == null ? '—' : +d.quality.highValueWatchPct + '%'}</p>` : ''}
     <h3 class="sh">وين جات الفايدة</h3><p class="note">${d.topDomains.length ? d.topDomains.map((x) => `${esc(x.name)}: ${+x.useful} مفيد، ${+x.like} 👍، ${+x.dislike} 👎`).join('<br>') : '—'}</p>
     <h3 class="sh">أكثر حسابات فادوك</h3><p class="note">${d.topChannels.length ? d.topChannels.map((x) => `${esc(x.name)} (${+x.useful})`).join(' · ') : '—'}</p>
     <h3 class="sh">اقتراحات (حسب القيمة ثم التكلفة)</h3>${d.suggestions.map((x) => `<div class="set"><div dir="auto">${esc(x.text)}<small>${'★'.repeat(x.value)} · ${x.needsApproval ? 'يحتاج موافقتك' : x.cost === 0 ? '0$' : ''}</small></div></div>`).join('')}
