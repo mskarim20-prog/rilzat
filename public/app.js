@@ -83,7 +83,7 @@ document.addEventListener('submit', async (e) => {
 async function postKey(path, body) {
   const k = voteKey(); if (needKey() && !k) { if (!S.meta.login) toast('هذا يحتاج الرابط الخاص (المفتاح)'); return null; }
   try { return await api(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(needKey() ? { 'x-vote-key': k } : {}) }, body: JSON.stringify(body) }); }
-  catch (e) { if (e.status === 403) { localStorage.removeItem('voteKey'); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط'); } else toast('ما تسجلش، عاود'); return null; }
+  catch (e) { if (e.status === 403) { localStorage.removeItem('voteKey'); clearSnap(); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط'); } else toast('ما تسجلش، عاود'); return null; }
 }
 // ---------- المحفوظات بين الأجهزة (F-30): السيرفر هو المرجع كي تكون داخل؛ بلا دخول تبقى في الجهاز برك ----------
 function savedHeaders() { const need = needKey(); const k = storedKey(); if (need && !k) return null; return { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }; }
@@ -151,24 +151,69 @@ async function boot() {
   rb.classList.add('hidden'); msg.textContent = 'نحضّرو الفيد…';
   const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { msg.textContent = 'السيرفر قاعد يفيق، ديه 30 حتى 60 ثانية…'; tm.textContent = `${s} ثانية`; } }, 1000);
   ytApi();
-  let wait = 1500;
-  while (true) {
-    try { S.meta = await api('/api/meta', {}, 20000); break; }
-    catch (e) {
-      if (Date.now() - t0 > 100000) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
-      await new Promise((r) => setTimeout(r, wait)); wait = Math.min(6000, wait * 1.5);
-    }
-  }
+  const snap = loadSnap(); // آخر فيد ناجح محفوظ في الجهاز: كي السيرفر راقد (Render المجاني) نبانو الفيد القديم فورا ونجددو كي يفيق
+  const metaP = fetchMeta(t0); metaP.catch(() => {});
+  let first;
+  if (snap) first = await Promise.race([metaP.then((m) => ({ m }), (e) => ({ e })), new Promise((r) => setTimeout(() => r(null), SNAP_WAIT_MS))]);
+  else first = await metaP.then((m) => ({ m }), (e) => ({ e }));
+  if (first === null) { clearInterval(tick); return bootFromSnap(snap, metaP); }
+  if (first.e) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
+  S.meta = first.m;
   S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
   try { await loadFeeds(t0); }
   catch (e) { clearInterval(tick); msg.textContent = 'السيرفر فاق بصح ما جاش الفيد. عاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
   clearInterval(tick);
   const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
+  saveSnap();
   renderAll();
   pullSaved();
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
 }
 $('#splash-retry').addEventListener('click', boot);
+
+// ---------- فتح فوري من آخر فيد محفوظ (cold start) ----------
+const SNAP_KEY = 'rilzat:snap', SNAP_MAX_AGE = 24 * 3600e3, SNAP_MAX_CHARS = 1.5e6, SNAP_WAIT_MS = 2500;
+const snapMode = () => (S.meta && S.meta.authed ? 'session' : storedKey() ? 'key' : 'anon');
+function saveSnap() {
+  try {
+    if (!S.meta || !Array.isArray(S.meta.domains) || !S.items.videos.length) return;
+    const j = JSON.stringify({ ts: Date.now(), mode: snapMode(), meta: S.meta, videos: S.items.videos, news: S.items.news });
+    if (j.length <= SNAP_MAX_CHARS) localStorage.setItem(SNAP_KEY, j); else localStorage.removeItem(SNAP_KEY);
+  } catch {}
+}
+const clearSnap = () => { try { localStorage.removeItem(SNAP_KEY); } catch {} };
+function loadSnap(now = Date.now()) {
+  const o = LS.get(SNAP_KEY, null);
+  if (!o || typeof o !== 'object' || !o.meta || !Array.isArray(o.meta.domains) || !Array.isArray(o.videos) || !o.videos.length || !Array.isArray(o.news)) return null;
+  if (!(now - o.ts < SNAP_MAX_AGE) || o.ts > now + 6e4) return null; // قديم بزاف ولا تاريخ مستقبلي
+  if (o.mode === 'key' && !storedKey()) return null; // حذفنا المفتاح من الجهاز: ما نبانوش فيد خاص قديم
+  return o;
+}
+async function fetchMeta(t0) {
+  let wait = 1500;
+  while (true) {
+    try { return await api('/api/meta', {}, 20000); }
+    catch (e) { if (Date.now() - t0 > 100000) throw e; await new Promise((r) => setTimeout(r, wait)); wait = Math.min(6000, wait * 1.5); }
+  }
+}
+async function bootFromSnap(snap, metaP) {
+  S.meta = snap.meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
+  S.items.videos = snap.videos; S.items.news = snap.news;
+  const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
+  renderAll();
+  $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
+  toast('السيرفر قاعد يفيق، هذا الفيد من آخر مرة. يتجدد وحدو');
+  let meta; try { meta = await metaP; } catch { toast('ما قدرناش نوصلو للسيرفر، هذا الفيد القديم'); return; }
+  S.meta = meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
+  const old = { videos: S.items.videos, news: S.items.news };
+  try { await loadFeeds(Date.now()); } catch { S.items.videos = old.videos; S.items.news = old.news; toast('السيرفر فاق بصح ما جاش الفيد الجديد، هذا القديم'); return; }
+  saveSnap(); pullSaved();
+  const untouched = S.idx <= 0 && !S.sheet && (!S.watch || S.watch.ms < 2000);
+  if (untouched) { renderAll(); toast('تحدّث الفيد'); return; }
+  // المستعمل بدا يتفرج: ما نقطعوش عليه. العناصر القديمة نخليوها في آخر القائمة باش التصويت يلقاها، والجديد يبان في الفتحة الجاية
+  const ks = new Set(S.items.videos.map((x) => x.key)); S.items.videos = S.items.videos.concat(old.videos.filter((x) => !ks.has(x.key)));
+  toast('الفيد تحدّث، يبان في الفتحة الجاية');
+}
 
 // الفيد بعد ما يفيق السيرفر (Render المجاني): أول طلبات تقدر تطيح ولا تبطى (السيرفر قاعد يجدد الفيديوهات). نعاودو حتى 4 مرات (~2 دقايق) بدل ما نوقفو من أول فشل.
 // الأخبار وحدها ما توقفش الفيد: إذا طاحت نخليو القديمة وتتجدد وحدها كل 10 دقايق.
@@ -487,7 +532,7 @@ async function vote(key, v, reason) {
     if (!reason) toast(send === 'like' ? 'مليح، نجيبلك كيفه أكثر' : send === 'dislike' ? 'مفهوم، ما نزيدش نجيبلك كيفه' : 'تنحى التصويت');
     return send;
   } catch (e) {
-    if (e.status === 403) { localStorage.removeItem('voteKey'); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى ولا المفتاح غالط، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط، عاود حل الرابط الخاص'); }
+    if (e.status === 403) { localStorage.removeItem('voteKey'); clearSnap(); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى ولا المفتاح غالط، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط، عاود حل الرابط الخاص'); }
     else if (e.status === 429) toast('بزاف في وقت قصير، استنى شوية');
     else toast('ما تسجلش، عاود');
     return false;
@@ -578,9 +623,9 @@ document.addEventListener('click', async (e) => {
     case 'jump': closeSheet(); jumpTo(b.dataset.k); break;
     case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); savedRemote({ op: 'remove', key: b.dataset.k }); syncSaved(b.dataset.k); openSaved(); break;
     case 'set-key': { const k = (prompt('دخّل مفتاح التصويت:') || '').trim(); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
-    case 'del-key': localStorage.removeItem('voteKey'); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
+    case 'del-key': localStorage.removeItem('voteKey'); clearSnap(); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
     case 'login': openLogin(); break;
-    case 'logout': try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch {} S.meta.authed = false; toast('خرجت'); openSettings(); break;
+    case 'logout': try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch {} S.meta.authed = false; clearSnap(); toast('خرجت'); openSettings(); break;
     case 'reload': closeSheet(); toast('نحدّثو…'); try { await loadFeeds(); renderAll(); toast('تحدّث'); } catch { toast('ما قدرناش نحدّثو دركا'); } break;
   }
 });
