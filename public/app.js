@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v19 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v20 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -616,11 +616,24 @@ async function openComments(it) {
   };
   await load(); clearInterval(S.timers.cmt); S.timers.cmt = setInterval(load, 30000);
 }
+// F-24: مواضيع العنصر (من نصّو برك) وعناصر مرتبطة من نفس الفيد — ما نجيبوش روابط من برّا
+function relatedOf(it, max = 3) {
+  const te = new Set((it.entities || []).map((e) => e.k)); if (!te.size) return [];
+  const all = [...S.items.videos, ...S.items.news]; const df = {}; for (const x of all) for (const e of x.entities || []) df[e.k] = (df[e.k] || 0) + 1;
+  return all.filter((x) => x.key !== it.key).map((x) => { const sh = (x.entities || []).filter((e) => te.has(e.k)); return { x, sh, w: sh.reduce((s, e) => s + 1 / Math.log2(2 + (df[e.k] || 1)), 0) }; })
+    .filter((r) => r.sh.length >= 2 || (r.sh.length === 1 && (df[r.sh[0].k] || 0) <= 5)).sort((a, b) => b.w - a.w).slice(0, max);
+}
+function relatedHTML(it) {
+  const ents = it.entities || []; if (!ents.length) return '';
+  const rel = relatedOf(it);
+  return `<p class="note">المواضيع: ${ents.map((e) => `<span class="vchip">${esc(e.label)}</span>`).join(' ')}</p>${rel.length ? `<div class="set"><div>مرتبط بهذا في الفيد<small>${rel.map((r) => `<button class="pill" data-act="jump" data-k="${esc(r.x.key)}" aria-label="روح لـ ${esc(r.x.title || '')}">${esc((r.x.title || '').slice(0, 60))}</button> <span class="note">(${r.sh.map((e) => esc(e.label)).join('، ')})</span>`).join('<br>')}</small></div></div>` : ''}`;
+}
 function openWhy(it) {
   const st = it.stats || {};
   openSheet('ليش جبتلي هذا؟', `<p style="font-size:16px;font-weight:700;line-height:1.7">${esc(it.reason || 'من الحسابات لي تتبعهم')}</p>
     ${it.why ? `<p class="note">علاش يفيدك: ${esc(it.why)}</p>` : ''}
     ${it.value ? `<div class="set"><div>قيمة المحتوى: <b>${+it.value.score}/100</b><small>${(it.value.reasons || []).map((r) => `${esc(r.text)} ${r.pts > 0 ? '+' : '−'}${Math.abs(+r.pts)}`).join(' · ')}</small></div></div><p class="note">قيمة المحتوى محسوبة بقواعد ثابتة من العنوان والوصف والمدة والمصدر، ماشي من عدد المشاهدات ولا من ذوقك.</p>` : ''}
+    ${relatedHTML(it)}
     <p class="note">المجال: ${esc(DOM_AR[it.domain] || '—')} · ${esc(it.channel || it.account || it.source || '')}${it.curated ? ' · مختار ومراجَع' : ''}</p>
     ${st.asOf ? `<p class="note">الأرقام من ${st.source && st.source.includes('api') ? 'YouTube API' : 'يوتيوب (RSS، ماشي لحظية)'} · ${esc(algiers(st.asOf))} (الجزائر)</p>` : ''}
     ${it.explain ? `<div class="bars">${[['interest', 'اهتمامك', 30], ['value', 'القيمة', 25], ['goals', 'أهدافك', 20], ['cred', 'المصداقية', 15], ['fresh', 'الحداثة', 10]].map(([k, n, w]) => `<div class="bar"><span>${n} <small>${w}%</small></span><i><b style="width:${Math.round((it.explain[k] || 0) * 100)}%"></b></i></div>`).join('')}</div>
@@ -939,7 +952,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v19</p>`, 'settings');
+    <p class="note">ريلزات v20</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
