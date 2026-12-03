@@ -1,13 +1,24 @@
-const V = 'rilzat-v3';
-const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+// ريلزات — service worker (بدّل الرقم كي تبدل الواجهة)
+const V = 'rilzat-v5';
+const SHELL = ['/', '/index.html', '/app.css?v=5', '/app.js?v=5', '/manifest.json', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k))))); self.clients.claim(); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'rilzat-fonts').map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (u.origin !== location.origin || e.request.method !== 'GET') return;
-  if (u.pathname.startsWith('/api/')) { // الشبكة أولا، والكاش كي ما كانش نت
-    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(V).then((ca) => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
+  const req = e.request; if (req.method !== 'GET') return;
+  const u = new URL(req.url);
+  if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { // الخط: كاش أولا
+    e.respondWith(caches.open('rilzat-fonts').then((c) => c.match(req).then((m) => m || fetch(req).then((r) => { c.put(req, r.clone()); return r; }))));
     return;
   }
-  e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request)));
+  if (u.origin !== location.origin) return;
+  if (u.pathname.startsWith('/api/') || u.pathname === '/healthz') { // الشبكة أولا، والكاش كي ما كانش نت
+    if (u.pathname === '/healthz') return;
+    e.respondWith(fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(V).then((ca) => ca.put(req, c)); } return r; }).catch(() => caches.match(req)));
+    return;
+  }
+  if (req.mode === 'navigate') { // الصفحة: من الكاش فورا (باش تبان شاشة البداية حتى كي السيرفر راقد)
+    e.respondWith(caches.match('/index.html').then((m) => m || fetch(req)));
+    return;
+  }
+  e.respondWith(caches.match(req).then((m) => m || fetch(req)));
 });

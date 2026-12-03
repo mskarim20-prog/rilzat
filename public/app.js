@@ -1,235 +1,613 @@
 'use strict';
+/* ريلزات v5 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
-const S = { tab: 'videos', domain: 'all', items: { videos: [], news: [] }, meta: null, idx: -1, player: null, ytReady: null, timers: [], cc: false, current: null };
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const S = {
+  tab: 'videos', domain: 'all', meta: null, items: { videos: [], news: [] }, list: [], idx: -1,
+  players: [], active: null, sound: false, rate: 1, since: null, timers: {}, watch: null, sigOff: false,
+  settings: Object.assign({ autoNext: true, arDefault: true }, LS.get('rilzat:settings', {})),
+  saved: LS.get('rilzat:saved', []), cap: {}, sheet: null,
+};
 const DOM_AR = {};
 const PLAT = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' };
 const isArabic = (t) => /[\u0600-\u06FF]/.test(t || '');
-const fmt = (n) => (n == null || isNaN(n) ? '—' : Number(n).toLocaleString('en-US'));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const num = (n) => (n == null || isNaN(n) ? null : nf.format(n));
+const ts = (iso) => { if (!iso) return NaN; return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + 'T12:00:00Z' : iso); };
 function ago(iso) {
-  if (!iso) return '';
-  const m = Math.round((Date.now() - Date.parse(iso)) / 6e4);
-  if (m < 60) return `قبل ${Math.max(1, m)} دقيقة`;
-  const h = Math.round(m / 60); if (h < 24) return `قبل ${h} ساعة`;
-  const d = Math.round(h / 24); return d === 1 ? 'البارح' : `قبل ${d} أيام`;
+  const t = ts(iso); if (isNaN(t)) return '';
+  const m = Math.round((Date.now() - t) / 6e4);
+  if (m < 60) return `منذ ${Math.max(1, m)} دقيقة`;
+  const h = Math.round(m / 60); if (h < 24) return `منذ ${h} ${h <= 10 ? 'ساعات' : 'ساعة'}`;
+  const d = Math.round(h / 24); return d === 1 ? 'البارح' : `منذ ${d} ${d <= 10 ? 'أيام' : 'يوم'}`;
 }
-const algiers = (iso) => iso ? new Date(iso).toLocaleString('ar-DZ', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' (الجزائر)' : '';
-const durTxt = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
+const algiers = (iso, time = true) => { const t = ts(iso); if (isNaN(t)) return ''; const o = { timeZone: 'Africa/Algiers', day: 'numeric', month: 'short' }; if (time && !/^\d{4}-\d{2}-\d{2}$/.test(iso)) Object.assign(o, { hour: '2-digit', minute: '2-digit' }); return new Date(t).toLocaleString('ar-DZ', o); };
+const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const origUrl = (it) => it.platform === 'youtube' ? (it.short ? `https://www.youtube.com/shorts/${it.id}` : `https://www.youtube.com/watch?v=${it.id}`) : it.url;
+const chanUrl = (it) => it.platform === 'youtube' && it.channelId ? `https://www.youtube.com/channel/${it.channelId}` : (it.platform === 'tiktok' && it.account ? `https://www.tiktok.com/${it.account.startsWith('@') ? it.account : '@' + it.account}` : it.platform === 'instagram' && it.account ? `https://www.instagram.com/${it.account.replace(/^@/, '')}/` : origUrl(it));
+const isNew = (it) => S.since != null && ts(it.published) > S.since;
+const hue = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
 
-async function api(p, opt) { const r = await fetch(p, opt); if (!r.ok) throw new Error(r.status); return r.json(); }
+// ---------- أدوات ----------
+async function api(p, opt = {}, ms = 15000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(p, { ...opt, signal: ctl.signal }); if (!r.ok) { const e = new Error(r.status); e.status = r.status; throw e; } return await r.json(); } finally { clearTimeout(t); }
+}
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2000); }
+const ICON = {
+  like: '<svg viewBox="0 0 24 24"><path d="M7 10v11H3V10zM7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"/></svg>',
+  dislike: '<svg viewBox="0 0 24 24"><path d="M17 14V3h4v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.4 3H17"/></svg>',
+  cmt: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M14 4l7 7-7 7v-4c-6 0-9 2-11 6 1-6 4-11 11-12z"/></svg>',
+  fs: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>',
+};
+$('#play-ico').outerHTML = ICON.play.replace('<svg ', '<svg id="play-ico" ');
 
-async function load() {
-  S.meta = await api('/api/meta');
-  S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
-  const [v, n] = await Promise.all([api('/api/feed?tab=videos'), api('/api/feed?tab=news')]);
-  S.items.videos = v; S.items.news = n;
-  $('#updated').textContent = S.meta.videosAt ? 'محدّث ' + ago(S.meta.videosAt) : '';
-  render();
-}
-
-function chips() {
-  const items = S.items[S.tab];
-  const counts = {}; items.forEach((i) => (counts[i.domain] = (counts[i.domain] || 0) + 1));
-  const opts = [['all', 'الكل', items.length], ...S.meta.domains.map(([k, n]) => [k, n, counts[k] || 0]).filter((o) => o[2] > 0)];
-  if (!opts.some((o) => o[0] === S.domain)) S.domain = 'all';
-  $('#chips').innerHTML = opts.map(([k, n, c]) => `<button class="chip ${k === S.domain ? 'active' : ''}" data-d="${k}">${esc(n)} ${c}</button>`).join('');
-}
-
-function voteBtns(it) {
-  return `<div class="votes" data-key="${esc(it.key)}">
-    <button class="vote like ${it.myVote === 'like' ? 'on' : ''}" data-v="like">👍 عجبني</button>
-    <button class="vote dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-v="dislike">👎 ماعجبنيش</button></div>`;
-}
-function labels(it) { return (it.labels || []).map((l) => `<div class="label">⚠ ${esc(l.text)}</div>`).join(''); }
-
-function videoCard(it, i) {
-  const yt = it.platform === 'youtube';
-  const thumb = yt ? `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg` : '';
-  const st = it.stats || {};
-  return `<article class="card">
-    <button class="thumb ${it.short ? 'short' : ''}" data-i="${i}" aria-label="شغّل">
-      ${thumb ? `<img loading="lazy" src="${thumb}" alt="">` : `<div style="height:100%;display:grid;place-items:center;color:#fff">${PLAT[it.platform] || ''}</div>`}
-      <span class="play">▶</span><span class="badge">${PLAT[it.platform] || ''} · ${esc(DOM_AR[it.domain] || '')}</span>
-      ${it.duration ? `<span class="dur">${durTxt(it.duration)}</span>` : ''}
-    </button>
-    <div class="body">
-      <a class="title" dir="auto" href="${esc(origUrl(it))}" target="_blank" rel="noopener">${esc(it.title)}</a>
-      <div class="meta">${esc(it.channel || it.account || '')} · ${ago(it.published)}${it.curated ? ' · مراجَع' : ''}</div>
-      ${yt ? `<div class="stats">👁 ${fmt(st.views)} · 👍 ${fmt(st.likes)} · 💬 ${fmt(st.comments)} <span class="muted">(${st.asOf ? 'تحديث ' + algiers(st.asOf) : ''})</span></div>` : '<div class="stats">اللايكات والتعليقات في التطبيق الأصلي</div>'}
-      ${labels(it)}
-      ${it.why ? `<div class="why">علاش يفيدك: ${esc(it.why)}</div>` : ''}
-      <div class="reason">${esc(it.reason || '')}</div>
-      ${voteBtns(it)}
-    </div></article>`;
-}
-function newsCard(it) {
-  return `<article class="card"><div class="body">
-    <div class="meta">${esc(it.source)} · ${esc(DOM_AR[it.domain] || '')} · ${ago(it.published)}</div>
-    <a class="title" dir="auto" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
-    ${labels(it)}
-    ${it.why ? `<div class="why">علاش يهمك: ${esc(it.why)}</div>` : ''}
-    <div class="reason">${esc(it.reason || '')}${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
-    ${voteBtns(it)}
-  </div></article>`;
-}
-function visible() { return S.items[S.tab].filter((i) => S.domain === 'all' || i.domain === S.domain); }
-function render() {
-  chips();
-  $('#cnt-videos').textContent = S.items.videos.length; $('#cnt-news').textContent = S.items.news.length;
-  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
-  const list = visible();
-  $('#list').innerHTML = list.length ? list.map((it, i) => (S.tab === 'videos' ? videoCard(it, i) : newsCard(it))).join('') : '<div class="empty">ما كاين والو هنا دركا.</div>';
-  $('#note').innerHTML = S.tab === 'videos'
-    ? `الأرقام من يوتيوب (${S.meta.liveComments ? 'مباشرة بالـAPI' : 'RSS + لقطة yt-dlp، ماشي لحظية'}). التعليقات المباشرة ${S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API'}. تيك توك وإنستغرام وفايسبوك: يتشغلو بالـplayer الرسمي تاعهم، والتعليقات في التطبيق الأصلي. اضغط مطول على الفيديو باش يتسرع 2x.`
-    : `الأخبار من Google News وقائمة مراجعة، آخر ${'3'} أيام، بلا سياسة. الضغط على العنوان يفتح المصدر الأصلي.`;
-}
-
-// ---------- votes ----------
-document.addEventListener('click', async (e) => {
-  const b = e.target.closest('.vote'); if (!b) return;
-  const box = b.closest('.votes'); const key = box.dataset.key;
-  const all = [...S.items.videos, ...S.items.news]; const it = all.find((x) => x.key === key);
-  const vote = it && it.myVote === b.dataset.v ? 'clear' : b.dataset.v;
-  try {
-    await api('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vote-key': voteKey() || '' }, body: JSON.stringify({ key, vote }) });
-    if (it) it.myVote = vote === 'clear' ? null : vote;
-    document.querySelectorAll(`.votes[data-key="${CSS.escape(key)}"] .vote`).forEach((x) => x.classList.toggle('on', x.dataset.v === (it && it.myVote)));
-    toast(vote === 'like' ? 'مليح، نجيبلك كيفه أكثر' : vote === 'dislike' ? 'مفهوم، ما نزيدش نجيبلك كيفه' : 'تنحى التصويت');
-    if (vote === 'dislike') setTimeout(load, 600);
-  } catch (err) { if (String(err.message) === '403') { localStorage.removeItem('voteKey'); toast('مفتاح التصويت غالط'); } else toast('ما تسجلش، عاود'); }
-});
-// مفتاح التصويت: رابط خاص ?k=... يتخزن مرة وحدة في الجهاز (localStorage) ويتنحى من الرابط؛ وإلا نسقسيو عند أول تصويت
+// مفتاح التصويت: رابط خاص ?k=... يتخزن في الجهاز (voteKey) ويتنحى من الرابط
 (() => { try { const u = new URL(location.href); const k = u.searchParams.get('k'); if (k) { localStorage.setItem('voteKey', k); u.searchParams.delete('k'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch {} })();
-function voteKey() { if (!S.meta || !S.meta.votesNeedKey) return undefined; let k = localStorage.getItem('voteKey'); if (!k) { k = (prompt('دخّل مفتاح التصويت (مرة وحدة برك):') || '').trim(); if (k) localStorage.setItem('voteKey', k); } return k; }
-function toast(t) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:8px 14px;border-radius:999px;z-index:50;font-size:14px'; document.body.appendChild(el); } el.textContent = t; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(() => (el.style.display = 'none'), 1800); }
-
-// ---------- tabs / chips ----------
-document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (!b) return; S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
-$('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; S.domain = b.dataset.d; render(); });
-$('#list').addEventListener('click', (e) => { const t = e.target.closest('.thumb'); if (t) openPlayer(+t.dataset.i); });
-
-// ---------- YouTube IFrame API ----------
-function ytApi() {
-  if (S.ytReady) return S.ytReady;
-  S.ytReady = new Promise((res) => { window.onYouTubeIframeAPIReady = () => res(window.YT); const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); });
-  return S.ytReady;
+const storedKey = () => { try { return localStorage.getItem('voteKey') || ''; } catch { return ''; } };
+function voteKey(ask = true) {
+  if (!S.meta || !S.meta.votesNeedKey) return '';
+  let k = storedKey();
+  if (!k && ask) { k = (prompt('دخّل مفتاح التصويت (مرة وحدة برك):') || '').trim(); if (k) localStorage.setItem('voteKey', k); }
+  return k;
 }
-function applyArabic() {
-  const p = S.player; if (!p || !S.cc) return;
-  try {
-    p.loadModule && p.loadModule('captions');
-    const list = p.getOption('captions', 'tracklist') || [];
-    const cur = p.getOption('captions', 'track') || {};
-    if ((cur.languageCode || '').startsWith('ar') || (cur.translationLanguage && cur.translationLanguage.languageCode === 'ar')) return;
-    const ar = list.find((t) => (t.languageCode || '').startsWith('ar'));
-    if (ar) return p.setOption('captions', 'track', ar);
-    const base = list.find((t) => t.kind !== 'asr') || list[0] || (cur.languageCode ? cur : null);
-    if (!base) return;
-    p.setOption('captions', 'track', { ...base, translationLanguage: { languageCode: 'ar', languageName: 'العربية' } });
-    // أول تشغيل في الـplayer أحياناً يرفض الترجمة: نعاود نحمّل الفيديو مرة وحدة من نفس الثانية
-    setTimeout(() => {
-      const now = p.getOption('captions', 'track') || {};
-      const id = S.current && S.current.id;
-      if (S.cc && id && !(now.translationLanguage && now.translationLanguage.languageCode === 'ar') && S._ccReload !== id) {
-        S._ccReload = id; p.loadVideoById({ videoId: id, startSeconds: Math.max(0, (p.getCurrentTime() || 0) - 0.5) });
-      }
-    }, 1200);
-  } catch (e) { /* بعض الفيديوهات ما فيهاش ترجمة */ }
-}
-function ccRetry() { [400, 1500, 3500, 7000].forEach((t) => setTimeout(applyArabic, t)); }
-function setCC(on) {
-  S.cc = on; $('#cc').checked = on;
-  const p = S.player; if (!p) return;
-  try { if (on) { p.loadModule('captions'); ccRetry(); } else { p.setOption('captions', 'track', {}); p.unloadModule('captions'); } } catch {}
-}
-$('#cc').addEventListener('change', (e) => setCC(e.target.checked));
 
-function clearTimers() { S.timers.forEach(clearInterval); S.timers = []; }
-async function openPlayer(i) {
-  const list = visible(); const it = list[i]; if (!it) return;
-  S.idx = i; S.current = it; clearTimers();
-  $('#player').classList.remove('hidden'); document.body.style.overflow = 'hidden';
-  $('#p-title').textContent = it.title; $('#p-title').href = origUrl(it);
-  $('#p-why').textContent = it.why ? 'علاش يفيدك: ' + it.why : '';
-  $('#p-votes').outerHTML = voteBtns(it).replace('class="votes"', 'class="votes" id="p-votes"');
-  const stage = $('#p-stage'); stage.classList.toggle('short', !!it.short || it.platform !== 'youtube'); stage.classList.toggle('social', it.platform !== 'youtube');
-  $('#speed').classList.add('hidden');
-  const embed = $('#embed');
-  if (it.platform === 'youtube') {
-    embed.classList.add('hidden'); embed.src = 'about:blank'; $('#yt').classList.remove('hidden'); $('#cc-wrap').classList.remove('hidden');
-    S.cc = !isArabic(it.title); $('#cc').checked = S.cc;
-    const YT = await ytApi();
-    if (S.player && S.player.loadVideoById) { S.player.loadVideoById(it.id); setTimeout(() => setCC(S.cc), 800); }
-    else {
-      S.player = new YT.Player('yt', {
-        videoId: it.id, host: 'https://www.youtube.com',
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, hl: 'ar', cc_lang_pref: 'ar', cc_load_policy: S.cc ? 1 : 0, origin: location.origin },
-        events: { onReady: (e) => { e.target.playVideo(); setCC(S.cc); }, onApiChange: () => applyArabic(), onStateChange: (e) => { if (e.data === 1) ccRetry(); } },
-      });
+// ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
+function signal(type, it, extra = {}) {
+  if (!it || it.kind === 'news' || S.sigOff) return;
+  const need = S.meta && S.meta.votesNeedKey; const k = storedKey();
+  if (need && !k) return; // بلا مفتاح ما نبعثوش
+  fetch('/api/signal', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key: it.key, type, ...extra }) })
+    .then((r) => { if (r.status === 403 || r.status === 404) S.sigOff = true; }).catch(() => {});
+}
+function watchStart(it) { S.watch = { it, ms: 0, last: null, done: false, maxPct: 0, seen: LS.get('rilzat:seen', {}) }; }
+function watchTick(playing, cur, dur) {
+  const w = S.watch; if (!w) return; const now = performance.now();
+  if (playing && w.last != null) w.ms += Math.min(1000, now - w.last);
+  w.last = playing ? now : null;
+  if (dur > 0) w.maxPct = Math.max(w.maxPct, cur / dur);
+}
+function watchEnd() {
+  const w = S.watch; if (!w) return; S.watch = null;
+  if (w.done) return;
+  if (w.ms < 3000) signal('skip', w.it, { ms: Math.round(w.ms) });
+  else signal('watch', w.it, { ms: Math.round(w.ms), pct: +w.maxPct.toFixed(3) });
+}
+function markComplete() {
+  const w = S.watch; if (!w || w.done) return; w.done = true;
+  const seen = LS.get('rilzat:seen', {}); const again = seen[w.it.key];
+  signal(again ? 'rewatch' : 'complete', w.it, { ms: Math.round(w.ms), pct: 1 });
+  seen[w.it.key] = Date.now(); const ks = Object.keys(seen); if (ks.length > 600) delete seen[ks[0]]; LS.set('rilzat:seen', seen);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseActive(); } });
+
+// ---------- البداية: نفيقو السرفر ----------
+async function boot() {
+  const t0 = Date.now(); const msg = $('#splash-msg'), tm = $('#splash-time'), rb = $('#splash-retry');
+  rb.classList.add('hidden'); msg.textContent = 'نحضّرو الفيد…';
+  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { msg.textContent = 'السيرفر قاعد يفيق، ديه 30 حتى 60 ثانية…'; tm.textContent = `${s} ثانية`; } }, 1000);
+  ytApi();
+  let wait = 1500;
+  while (true) {
+    try { S.meta = await api('/api/meta', {}, 20000); break; }
+    catch (e) {
+      if (Date.now() - t0 > 100000) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
+      await new Promise((r) => setTimeout(r, wait)); wait = Math.min(6000, wait * 1.5);
     }
-    refreshStats(it); S.timers.push(setInterval(() => refreshStats(it), 60000));
-    loadComments(it); S.timers.push(setInterval(() => loadComments(it), 30000));
-  } else {
-    if (S.player && S.player.stopVideo) S.player.stopVideo();
-    $('#yt').classList.add('hidden'); $('#cc-wrap').classList.add('hidden'); embed.classList.remove('hidden');
-    embed.src = socialEmbed(it);
-    $('#p-stats').textContent = '';
-    $('#p-comments').innerHTML = `${PLAT[it.platform]} ما يعطيش التعليقات واللايكات لتطبيقات برا. <a href="${esc(it.url)}" target="_blank" rel="noopener">شوفهم في ${PLAT[it.platform]}</a>`;
   }
+  S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
+  try { await loadFeeds(); }
+  catch (e) { clearInterval(tick); msg.textContent = 'السيرفر فاق بصح ما جاش الفيد. عاود.'; tm.textContent = ''; rb.classList.remove('hidden'); return; }
+  clearInterval(tick);
+  const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
+  renderAll();
+  $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
+}
+$('#splash-retry').addEventListener('click', boot);
+
+async function loadFeeds() {
+  const [v, n] = await Promise.all([api('/api/feed?tab=videos', {}, 25000), api('/api/feed?tab=news', {}, 25000)]);
+  S.items.videos = Array.isArray(v) ? v : []; S.items.news = Array.isArray(n) ? n : [];
+}
+function filtered(tab = S.tab) { return S.items[tab].filter((i) => S.domain === 'all' || i.domain === S.domain); }
+
+function renderAll() {
+  updateBadges();
+  if (S.tab === 'videos') renderFeed(); else renderNews();
+}
+function updateBadges() {
+  const nv = S.items.videos.filter(isNew).length, nn = S.items.news.filter(isNew).length;
+  $('#new-videos').classList.toggle('hidden', !nv); $('#new-news').classList.toggle('hidden', !nn);
+  const b = $('#bell-n'); b.textContent = nv + nn > 99 ? '99+' : nv + nn; b.classList.toggle('hidden', !(nv + nn));
+  const pill = $('#domain-pill');
+  if (S.domain !== 'all') { pill.innerHTML = `<span>${esc(DOM_AR[S.domain] || S.domain)}</span><button data-act="clear-domain" aria-label="نحّي الفلتر">✕</button>`; pill.classList.remove('hidden'); } else pill.classList.add('hidden');
+}
+
+// ---------- الهاشتاغات ----------
+const STOP = new Set('the a an and or of to in on for with your you is are how what why this that from into my our we it be at as by not no do does can will just get have has about more most when who all out up was were they their them than then here there one new top best video shorts short live part full'.split(' '));
+function hashtags(it) {
+  const out = []; if (DOM_AR[it.domain]) out.push('#' + DOM_AR[it.domain].replace(/\s+/g, '_'));
+  const words = (it.title || '').toLowerCase().replace(/#\S+/g, ' ').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w));
+  for (const w of words) { if (out.length >= 3) break; const t = '#' + w; if (!out.includes(t)) out.push(t); }
+  return out;
+}
+
+// ---------- الفيد ----------
+function slideHTML(it, i) {
+  const yt = it.platform === 'youtube'; const st = it.stats || {};
+  const thumb = yt ? (it.short ? `https://i.ytimg.com/vi/${it.id}/oar2.jpg` : `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg`) : '';
+  const fall = yt ? `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg` : '';
+  const chan = it.channel || it.account || PLAT[it.platform] || '';
+  const saved = S.saved.some((x) => x.key === it.key);
+  const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
+  const ar = capMode(it) === 'ar';
+  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
+  ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" onerror="if(this.src!=='${fall}')this.src='${fall}'" alt="">` : `<div class="bg skel"></div>`}
+  ${!yt ? '<div class="emb"></div>' : ''}
+  <div class="shade t"></div><div class="shade"></div>
+  <div class="hold" aria-hidden="true"></div>
+  <div class="bigplay">${ICON.play}</div>
+  <aside class="rail">
+    ${yt ? `<button class="rb tr ${ar ? '' : 'off'}" data-act="tr" aria-label="ترجمة فورية للعربية" aria-pressed="${ar}"><span class="c"><b>ع</b>ترجمة<br>فورية</span></button>` : ''}
+    <button class="rb like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}"><span class="c">${ICON.like}</span><span>${likes || 'عجبني'}</span></button>
+    <button class="rb dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}"><span class="c">${ICON.dislike}</span><span>ماعجبنيش</span></button>
+    <button class="rb cmt" data-act="comments" aria-label="التعليقات"><span class="c">${ICON.cmt}</span><span>${cmts || 'تعليقات'}</span></button>
+    <button class="rb save ${saved ? 'on' : ''}" data-act="save" aria-label="حفظ"><span class="c">${ICON.save}</span><span>حفظ</span></button>
+    <button class="rb share" data-act="share" aria-label="مشاركة"><span class="c">${ICON.share}</span><span>مشاركة</span></button>
+    <a class="av" href="${esc(chanUrl(it))}" target="_blank" rel="noopener" aria-label="قناة ${esc(chan)}" style="background:hsl(${hue(chan)} 55% 38%)">${esc([...chan.replace(/^@/, '')][0] || '▶')}</a>
+  </aside>
+  <div class="info">
+    <div class="chan"><span class="nm" dir="auto">${esc(chan)}</span><a class="open" href="${esc(chanUrl(it))}" target="_blank" rel="noopener">قناة</a>${isNew(it) ? '<span class="newb">جديد</span>' : ''}</div>
+    <a class="title" dir="auto" href="${esc(origUrl(it))}" target="_blank" rel="noopener">${esc(it.title)}</a>
+    <div class="tags" dir="auto">${hashtags(it).map(esc).join(' ')}</div>
+    ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
+    ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
+    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button></div>
+    <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}</span>` : ''}</div>
+  </div>
+  ${yt ? `<div class="ctrl">
+    <span class="time">0:00${it.duration ? ' / ' + clock(it.duration) : ''}</span>
+    <div class="prog" data-act="seek" role="slider" aria-label="التقدم"><i><b></b></i></div>
+    <button class="cb spd" data-act="speed" aria-label="السرعة">${S.rate}x</button>
+    <button class="cb cc ${capMode(it) !== 'off' ? 'on' : ''}" data-act="cc" aria-label="الترجمة">CC</button>
+    <button class="cb" data-act="fs" aria-label="شاشة كاملة">${ICON.fs}</button>
+  </div>` : ''}
+</section>`;
+}
+function renderFeed(keepIdx = false) {
+  const feed = $('#feed'), box = $('#slides'); S.list = filtered('videos');
+  S.players.forEach((P) => P.wrap.classList.add('hide'));
+  if (!S.list.length) { box.innerHTML = `<section class="slide"><div class="empty">ما كاين حتى فيديو هنا دركا.<br>بدّل المجال ولا عاود من بعد.</div></section>`; pauseActive(); S.idx = -1; return; }
+  box.innerHTML = S.list.map(slideHTML).join('');
+  setVH();
+  const target = keepIdx ? Math.min(S.idx, S.list.length - 1) : 0;
+  S.idx = -1; S.active = null;
+  feed.scrollTop = target * feed.clientHeight;
+  requestAnimationFrame(() => activate(target));
+}
+// نحدّث الفيديوهات الجاية بعد التصويت بلا ما نمسّو لي فات
+async function refreshUpcoming() {
+  try {
+    const fresh = await api('/api/feed?tab=videos', {}, 15000); if (!Array.isArray(fresh)) return;
+    const byKey = new Map(fresh.map((x) => [x.key, x]));
+    S.items.videos = S.items.videos.map((x) => byKey.get(x.key) ? { ...byKey.get(x.key), myVote: byKey.get(x.key).myVote } : x);
+    if (S.tab !== 'videos' || S.idx < 0) return;
+    const head = S.list.slice(0, S.idx + 1); const seen = new Set(head.map((x) => x.key));
+    const tail = fresh.filter((x) => !seen.has(x.key) && (S.domain === 'all' || x.domain === S.domain));
+    // نزيدو الفيديوهات لي ماهيش في الترتيب الجديد (مخبية) لا
+    S.list = head.concat(tail);
+    const box = $('#slides');
+    $$('.slide', box).forEach((el) => { if (+el.dataset.i > S.idx) el.remove(); });
+    box.insertAdjacentHTML('beforeend', tail.map((it, j) => slideHTML(it, S.idx + 1 + j)).join(''));
+    preloadNext();
+  } catch {}
+}
+function setVH() { const h = $('#feed').clientHeight || innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); }
+addEventListener('resize', () => { setVH(); if (S.active && S.idx >= 0) placeWrap(S.active, S.idx); if (S.tab === 'videos' && S.idx >= 0) $('#feed').scrollTop = S.idx * $('#feed').clientHeight; });
+
+// السلايد النشطة: نحسبوها من السكرول
+let scT = null;
+$('#feed').addEventListener('scroll', () => {
+  clearTimeout(scT);
+  scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i); }, 90);
+}, { passive: true });
+const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
+function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i >= S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
+
+// ---------- YouTube ----------
+let ytP = null;
+function ytApi() {
+  if (ytP) return ytP;
+  ytP = new Promise((res) => {
+    if (window.YT && window.YT.Player) return res(window.YT);
+    const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { prev && prev(); res(window.YT); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true; document.head.appendChild(s);
+  });
+  return ytP;
+}
+async function getPlayers() {
+  if (S.players.length) return S.players;
+  if (S._mk) return S._mk;
+  S._mk = (async () => {
+    const YT = await ytApi();
+    const mk = (n) => new Promise((res) => {
+      const wrap = document.createElement('div'); wrap.className = 'pwrap hide'; wrap.innerHTML = `<div id="yt${n}"></div>`; $('#feed').appendChild(wrap);
+      const P = { wrap, vid: null, p: null, n };
+      P.p = new YT.Player(`yt${n}`, {
+        host: 'https://www.youtube.com', width: '100%', height: '100%',
+        playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, iv_load_policy: 3, disablekb: 1, hl: 'ar', cc_lang_pref: 'ar', cc_load_policy: 1, origin: location.origin },
+        events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: () => { if (P === S.active) { toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
+      });
+    });
+    S.players = [await mk(0), await mk(1)];
+    return S.players;
+  })();
+  return S._mk;
+}
+function placeWrap(P, i) {
+  const el = slideEl(i); if (!el) return;
+  P.wrap.style.top = el.offsetTop + 'px'; P.wrap.style.height = el.offsetHeight + 'px';
+  const it = S.list[i]; P.wrap.classList.toggle('short', !!it.short); P.wrap.classList.toggle('long', !it.short);
+}
+function pauseActive() { try { S.active && S.active.p.pauseVideo(); } catch {} }
+function updatePlayIcon(playing) { const ico = $('#play-ico'); if (ico) ico.innerHTML = (playing ? ICON.pause : ICON.play).replace(/^<svg[^>]*>|<\/svg>$/g, ''); }
+
+async function activate(i) {
+  if (S.tab !== 'videos' || i < 0 || i >= S.list.length || i === S.idx) return;
+  watchEnd();
+  const prevEl = slideEl(S.idx); if (prevEl) { prevEl.classList.remove('playing', 'paused'); const e = $('.emb', prevEl); if (e) e.innerHTML = ''; }
+  S.idx = i; const it = S.list[i]; const el = slideEl(i);
+  clearInterval(S.timers.stats); clearInterval(S.timers.prog);
+  if (it.platform !== 'youtube') {
+    pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.active = null;
+    const e = $('.emb', el); if (e) e.innerHTML = `<iframe src="${esc(socialEmbed(it))}" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen loading="lazy"></iframe>`;
+    watchStart(it); S.timers.prog = setInterval(() => watchTick(true, 0, 0), 500);
+    preloadNext(); return;
+  }
+  const players = await getPlayers();
+  if (S.idx !== i) return; // تبدلت في الطريق
+  let P = players.find((x) => x.vid === it.id) || players.find((x) => x !== S.active) || players[0];
+  const other = players.find((x) => x !== P);
+  try { other.p.pauseVideo(); } catch {}
+  other.wrap.classList.add('hide');
+  S.active = P; placeWrap(P, i); P.wrap.classList.remove('hide');
+  if (!S.sound) { try { P.p.mute(); } catch {} showUnmute(el); } else { try { P.p.unMute(); } catch {} }
+  try {
+    if (P.vid === it.id) { if (!S._resume) P.p.seekTo(0, true); P.p.playVideo(); } else { P.p.loadVideoById(it.id); P.vid = it.id; }
+    P.p.setPlaybackRate(S.rate);
+  } catch {}
+  watchStart(it);
+  S.timers.prog = setInterval(progress, 250);
+  refreshStats(it); S.timers.stats = setInterval(() => refreshStats(it), 60000);
+  preloadNext();
+}
+function preloadNext() {
+  const n = S.list[S.idx + 1];
+  [S.idx + 1, S.idx + 2].forEach((j) => { const x = S.list[j]; if (x && x.platform === 'youtube') { const im = new Image(); im.src = x.short ? `https://i.ytimg.com/vi/${x.id}/oar2.jpg` : `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`; } });
+  if (!n || n.platform !== 'youtube' || !S.players.length || !S.active) return;
+  const Q = S.players.find((x) => x !== S.active);
+  if (Q && Q.vid !== n.id) { try { Q.p.cueVideoById(n.id); Q.vid = n.id; Q.p.mute(); } catch {} }
+}
+function onState(P, st) {
+  if (P !== S.active) { if (st === 1) { try { P.p.pauseVideo(); } catch {} } return; }
+  const el = slideEl(S.idx); if (!el) return;
+  if (st === 1) { el.classList.add('playing'); el.classList.remove('paused'); updatePlayIcon(true); capRetry(P); try { P.p.setPlaybackRate(S._held ? 2 : S.rate); } catch {} }
+  if (st === 2) { el.classList.add('paused'); updatePlayIcon(false); }
+  if (st === 0) { updatePlayIcon(false); markComplete(); if (S.settings.autoNext && S.idx < S.list.length - 1) goTo(S.idx + 1); else el.classList.add('paused'); }
+}
+function progress() {
+  const P = S.active; if (!P) return; const el = slideEl(S.idx); if (!el) return;
+  let cur = 0, dur = 0, st = -1; try { cur = P.p.getCurrentTime() || 0; dur = P.p.getDuration() || 0; st = P.p.getPlayerState(); } catch {}
+  watchTick(st === 1, cur, dur);
+  const b = $('.prog b', el); if (b && dur) b.style.width = Math.min(100, (cur / dur) * 100) + '%';
+  const t = $('.time', el); if (t) t.textContent = `${clock(cur)} / ${dur ? clock(dur) : (S.list[S.idx].duration ? clock(S.list[S.idx].duration) : '--')}`;
+}
+async function refreshStats(it) {
+  try {
+    const s = await api('/api/stats?id=' + encodeURIComponent(it.id)); const el = $(`#feed .slide[data-key="${CSS.escape(it.key)}"]`); if (!el || !s) return;
+    it.stats = { ...(it.stats || {}), ...Object.fromEntries(Object.entries(s).filter(([, v]) => v != null)) };
+    if (s.likes != null) $('.rb.like span:last-child', el).textContent = num(s.likes);
+    if (s.comments != null) $('.rb.cmt span:last-child', el).textContent = num(s.comments);
+    const v = $('.views', el); if (v && s.views != null) v.textContent = `👁 ${num(s.views)} مشاهدة`;
+  } catch {}
 }
 function socialEmbed(it) {
-  const u = it.url;
+  const u = it.url || '';
   if (it.platform === 'tiktok') { const m = u.match(/video\/(\d+)/); return m ? `https://www.tiktok.com/embed/v2/${m[1]}` : u; }
   if (it.platform === 'instagram') { const m = u.match(/instagram\.com\/(p|reel|tv)\/([\w-]+)/); return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/` : u; }
   if (it.platform === 'facebook') return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false`;
   return u;
 }
-async function refreshStats(it) {
-  try { const s = await api('/api/stats?id=' + encodeURIComponent(it.id)); $('#p-stats').textContent = `👁 ${fmt(s.views)} · 👍 ${fmt(s.likes)} · 💬 ${fmt(s.comments)} · ${s.asOf ? algiers(s.asOf) : ''}`; } catch {}
-}
-async function loadComments(it) {
-  try {
-    const c = await api('/api/comments?id=' + encodeURIComponent(it.id));
-    if (!c.available) { $('#p-comments').innerHTML = `${esc(c.reason)} <a href="${esc(origUrl(it))}" target="_blank" rel="noopener">شوف التعليقات في يوتيوب</a>`; clearTimers(); S.timers.push(setInterval(() => refreshStats(it), 60000)); return; }
-    $('#p-comments').innerHTML = c.comments.length ? c.comments.map((x) => `<div class="cmt"><b>${esc(x.author)}</b> · <span class="muted">${ago(x.published)} · 👍 ${fmt(x.likes)}</span><div>${esc(x.text)}</div></div>`).join('') + `<div class="muted">تتحدث كل 30 ثانية</div>` : 'ما كاين حتى تعليق.';
-  } catch { $('#p-comments').textContent = 'ما قدرتش نجيب التعليقات دركا.'; }
-}
-function closePlayer() {
-  clearTimers(); $('#player').classList.add('hidden'); document.body.style.overflow = '';
-  try { S.player && S.player.stopVideo(); } catch {}
-  $('#embed').src = 'about:blank';
-}
-$('#p-close').addEventListener('click', closePlayer);
-$('#p-next').addEventListener('click', () => openPlayer(Math.min(visible().length - 1, S.idx + 1)));
-$('#p-prev').addEventListener('click', () => openPlayer(Math.max(0, S.idx - 1)));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePlayer(); });
 
-// ---------- ضغط مطول = 2x ----------
+// الصوت: المتصفح يمنع الصوت قبل أول لمسة، نبداو مكتومين
+function showUnmute(el) {
+  if (S.sound || !el || $('.unmute', el)) return;
+  el.insertAdjacentHTML('beforeend', '<button class="unmute" data-act="unmute">🔇 اضغط للصوت</button>');
+}
+function enableSound() {
+  if (S.sound) return; S.sound = true; $$('.unmute').forEach((b) => b.remove());
+  try { S.active && (S.active.p.unMute(), S.active.p.setVolume(100)); } catch {}
+}
+
+// ---------- الترجمة ----------
+function capMode(it) { if (S.cap[it.key]) return S.cap[it.key]; return S.settings.arDefault && !isArabic(it.title) ? 'ar' : 'off'; }
+function applyCaptions(P) {
+  const it = S.list[S.idx]; if (!P || !it || P !== S.active) return; const mode = capMode(it); const p = P.p;
+  try {
+    if (mode === 'off') { p.unloadModule && p.unloadModule('captions'); return; }
+    p.loadModule && p.loadModule('captions');
+    const list = p.getOption('captions', 'tracklist') || []; const cur = p.getOption('captions', 'track') || {};
+    if (mode === 'orig') { if (cur.translationLanguage || !cur.languageCode) { const base = list.find((t) => t.kind !== 'asr') || list[0]; if (base) p.setOption('captions', 'track', base); } return; }
+    if ((cur.languageCode || '').startsWith('ar') || (cur.translationLanguage && cur.translationLanguage.languageCode === 'ar')) return;
+    const ar = list.find((t) => (t.languageCode || '').startsWith('ar')); if (ar) return p.setOption('captions', 'track', ar);
+    const base = list.find((t) => t.kind !== 'asr') || list[0] || (cur.languageCode ? cur : null); if (!base) return;
+    p.setOption('captions', 'track', { ...base, translationLanguage: { languageCode: 'ar', languageName: 'العربية' } });
+    setTimeout(() => { // مرة وحدة: نعاود نحمّل الفيديو من نفس الثانية كي الترجمة ما تثبتش
+      try { const now = p.getOption('captions', 'track') || {}; if (P === S.active && capMode(it) === 'ar' && !(now.translationLanguage && now.translationLanguage.languageCode === 'ar') && S._ccReload !== it.id) { S._ccReload = it.id; p.loadVideoById({ videoId: it.id, startSeconds: Math.max(0, (p.getCurrentTime() || 0) - 0.5) }); } } catch {}
+    }, 1200);
+  } catch {}
+}
+function capRetry(P) { [400, 1500, 3500, 7000].forEach((t) => setTimeout(() => applyCaptions(P), t)); }
+function setCap(it, mode) {
+  S.cap[it.key] = mode; const el = slideEl(S.idx);
+  if (el) { const tr = $('.rb.tr', el); if (tr) { tr.classList.toggle('off', mode !== 'ar'); tr.setAttribute('aria-pressed', mode === 'ar'); } const cc = $('.cb.cc', el); if (cc) cc.classList.toggle('on', mode !== 'off'); }
+  applyCaptions(S.active); if (mode !== 'off') capRetry(S.active);
+  toast(mode === 'ar' ? 'الترجمة العربية خدامة' : mode === 'orig' ? 'الترجمة بلغة الفيديو' : 'الترجمة طافية');
+}
+
+// ---------- ضغط مطول = 2x، ضغطة قصيرة = تشغيل/توقيف ----------
 (() => {
-  const hold = $('#hold'), badge = $('#speed');
-  let timer = null, held = false, down = false;
-  const start = (e) => {
-    if (e.button && e.button !== 0) return;
-    down = true; held = false; clearTimeout(timer);
-    timer = setTimeout(() => { if (!down || !S.player) return; held = true; try { S.player.setPlaybackRate(2); S.player.playVideo(); } catch {} badge.classList.remove('hidden'); if (navigator.vibrate) navigator.vibrate(15); }, 300);
-  };
-  const end = () => {
-    if (!down) return; down = false; clearTimeout(timer);
-    if (held) { held = false; try { S.player.setPlaybackRate(1); } catch {} badge.classList.add('hidden'); return; }
-    // ضغطة قصيرة: تشغيل/توقيف
-    try { const st = S.player.getPlayerState(); st === 1 ? S.player.pauseVideo() : S.player.playVideo(); } catch {}
-  };
-  const cancel = () => { if (!down) return; down = false; clearTimeout(timer); if (held) { held = false; try { S.player.setPlaybackRate(1); } catch {} badge.classList.add('hidden'); } };
-  hold.addEventListener('pointerdown', start);
-  hold.addEventListener('pointerup', end);
-  hold.addEventListener('pointercancel', cancel);
-  hold.addEventListener('pointerleave', cancel);
-  hold.addEventListener('contextmenu', (e) => e.preventDefault());
-  hold.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-  hold.addEventListener('selectstart', (e) => e.preventDefault());
+  let timer = null, down = null;
+  const feed = $('#feed');
+  const reset = () => { clearTimeout(timer); if (S._held) { S._held = false; try { S.active && S.active.p.setPlaybackRate(S.rate); } catch {} $('#speed2x').classList.add('hidden'); } down = null; };
+  feed.addEventListener('pointerdown', (e) => {
+    if (!e.target.classList.contains('hold') || (e.button && e.button !== 0)) return;
+    down = { x: e.clientX, y: e.clientY, t: Date.now() }; clearTimeout(timer);
+    timer = setTimeout(() => { if (!down || !S.active) return; S._held = true; try { S.active.p.setPlaybackRate(2); S.active.p.playVideo(); } catch {} $('#speed2x').classList.remove('hidden'); if (navigator.vibrate) navigator.vibrate(15); }, 300);
+  });
+  feed.addEventListener('pointermove', (e) => { if (down && Math.abs(e.clientY - down.y) > 10) { if (!S._held) { clearTimeout(timer); down = null; } } });
+  feed.addEventListener('pointerup', (e) => {
+    if (!down) return; const wasHeld = S._held; const d = down; reset();
+    if (wasHeld || Date.now() - d.t > 600) return;
+    if (!S.sound) { enableSound(); try { S.active && S.active.p.playVideo(); } catch {} return; }
+    togglePlay();
+  });
+  feed.addEventListener('pointercancel', reset);
+  feed.addEventListener('contextmenu', (e) => { if (e.target.classList.contains('hold')) e.preventDefault(); });
+})();
+function togglePlay() { const P = S.active; if (!P) return; try { P.p.getPlayerState() === 1 ? P.p.pauseVideo() : P.p.playVideo(); } catch {} }
+document.addEventListener('pointerdown', (e) => { if (!S.sound && !e.target.classList.contains('hold')) enableSound(); }, { capture: true });
+
+// ---------- التصويت ----------
+const allItems = () => [...S.items.videos, ...S.items.news];
+const findItem = (key) => S.list.find((x) => x.key === key) || allItems().find((x) => x.key === key);
+async function vote(key, v, reason) {
+  const it = findItem(key); if (!it) return false;
+  const k = voteKey(); if (S.meta.votesNeedKey && !k) { toast('التصويت يحتاج الرابط الخاص (المفتاح)'); return false; }
+  const send = v !== 'clear' && it.myVote === v && !reason ? 'clear' : v;
+  try {
+    await api('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json', ...(S.meta.votesNeedKey ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key, vote: send, ...(reason ? { reason } : {}) }) });
+    const mv = send === 'clear' ? null : send;
+    allItems().concat(S.list).forEach((x) => { if (x.key === key) x.myVote = mv; });
+    $$(`[data-key="${CSS.escape(key)}"]`).forEach((root) => {
+      $$('[data-act="like"]', root).forEach((b) => { b.classList.toggle('on', mv === 'like'); b.setAttribute('aria-pressed', mv === 'like'); });
+      $$('[data-act="dislike"]', root).forEach((b) => { b.classList.toggle('on', mv === 'dislike'); b.setAttribute('aria-pressed', mv === 'dislike'); });
+    });
+    if (!reason) toast(send === 'like' ? 'مليح، نجيبلك كيفه أكثر' : send === 'dislike' ? 'مفهوم، ما نزيدش نجيبلك كيفه' : 'تنحى التصويت');
+    return send;
+  } catch (e) {
+    if (e.status === 403) { localStorage.removeItem('voteKey'); toast('مفتاح التصويت غالط، عاود حل الرابط الخاص'); }
+    else toast('ما تسجلش، عاود');
+    return false;
+  }
+}
+const REASONS = [['topic', 'الموضوع ما يهمنيش'], ['shallow', 'المعلومات سطحية'], ['known', 'نعرفها من قبل'], ['creator', 'صاحب المحتوى ماهوش مفيد'], ['long', 'طويل بلا فايدة'], ['unreliable', 'معلومات ماهيش موثوقة'], ['dup', 'محتوى مكرر'], ['goals', 'ما يناسبش أهدافي'], ['block_account', 'ما تورّينيش هذا الحساب مرة أخرى']];
+function dislikeReasons(key) {
+  openSheet('علاش ماعجبكش؟ (اختياري)', `<p class="note">اختار سبب باش نفهمو أكثر، ولا سكّر برك.</p>
+    <div class="dgrid">${REASONS.map(([c, t]) => `<button class="dbtn" data-act="reason" data-key="${esc(key)}" data-r="${c}">${esc(t)}</button>`).join('')}</div>`);
+}
+
+// ---------- الأزرار (تفويض) ----------
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act; const root = b.closest('[data-key]'); const key = root && root.dataset.key; const it = key ? findItem(key) : null;
+  switch (act) {
+    case 'like': { const r = await vote(key, 'like'); if (r) setTimeout(refreshUpcoming, 500); break; }
+    case 'dislike': {
+      const r = await vote(key, 'dislike');
+      if (r === 'dislike') { dislikeReasons(key); if (it && it.kind !== 'news' && root.classList.contains('slide')) setTimeout(() => goTo(S.idx + 1), 700); setTimeout(refreshUpcoming, 900); }
+      else if (r) setTimeout(refreshUpcoming, 500);
+      break;
+    }
+    case 'reason': { const ok = await vote(b.dataset.key, 'dislike', b.dataset.r); if (ok) { closeSheet(); toast(b.dataset.r === 'block_account' ? 'مفهوم، الحساب هذا يتنقص' : 'شكرا، فهمنا'); setTimeout(refreshUpcoming, 400); } break; }
+    case 'tr': if (it) setCap(it, capMode(it) === 'ar' ? 'off' : 'ar'); break;
+    case 'cc': if (it) setCap(it, capMode(it) === 'off' ? 'orig' : 'off'); break;
+    case 'speed': { const rs = [1, 1.25, 1.5, 2]; S.rate = rs[(rs.indexOf(S.rate) + 1) % rs.length]; try { S.active.p.setPlaybackRate(S.rate); } catch {} $$('.cb.spd').forEach((x) => (x.textContent = S.rate + 'x')); break; }
+    case 'fs': fullscreen(it); break;
+    case 'comments': if (it) openComments(it); break;
+    case 'save': if (it) toggleSave(it); break;
+    case 'share': if (it) share(it); break;
+    case 'why': if (it) openWhy(it); break;
+    case 'unmute': enableSound(); break;
+    case 'clear-domain': setDomain('all'); break;
+    case 'domain': setDomain(b.dataset.d); closeSheet(); break;
+    case 'jump': closeSheet(); jumpTo(b.dataset.k); break;
+    case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); syncSaved(b.dataset.k); openSaved(); break;
+    case 'set-key': { const k = (prompt('دخّل مفتاح التصويت:') || '').trim(); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
+    case 'del-key': localStorage.removeItem('voteKey'); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
+    case 'reload': closeSheet(); toast('نحدّثو…'); try { await loadFeeds(); renderAll(); toast('تحدّث'); } catch { toast('ما قدرناش نحدّثو دركا'); } break;
+  }
+});
+['change'].forEach((ev) => document.addEventListener(ev, (e) => {
+  const t = e.target; if (!t.dataset || !t.dataset.set) return;
+  S.settings[t.dataset.set] = t.checked; LS.set('rilzat:settings', S.settings);
+}));
+// شريط التقدم: نقدر نجرّو
+(() => {
+  let drag = null;
+  const seekAt = (el, x) => { const r = el.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (x - r.left) / r.width)); try { const d = S.active.p.getDuration(); if (d) { S.active.p.seekTo(f * d, true); $('b', el).style.width = f * 100 + '%'; } } catch {} };
+  document.addEventListener('pointerdown', (e) => { const p = e.target.closest('.prog'); if (!p || !S.active) return; drag = p; p.setPointerCapture && p.setPointerCapture(e.pointerId); seekAt(p, e.clientX); });
+  document.addEventListener('pointermove', (e) => { if (drag) seekAt(drag, e.clientX); });
+  document.addEventListener('pointerup', () => (drag = null));
 })();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-load().catch((e) => { $('#list').innerHTML = `<div class="empty">مشكل في التحميل: ${esc(e.message)}</div>`; });
-setInterval(() => load().catch(() => {}), 10 * 60e3);
+function fullscreen(it) {
+  const el = it && !it.short && S.active ? S.active.wrap : document.documentElement;
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast('الشاشة الكاملة ما تخدمش في هذا المتصفح'); return; }
+  Promise.resolve(req.call(el)).then(() => { if (it && !it.short && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => toast('الشاشة الكاملة ما تخدمش هنا'));
+}
+async function share(it) {
+  const url = origUrl(it); const data = { title: it.title, text: it.title, url };
+  try { if (navigator.share) { await navigator.share(data); signal('share', it); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('تنسخ الرابط'); signal('share', it); } catch { prompt('انسخ الرابط:', url); }
+}
+function toggleSave(it) {
+  const i = S.saved.findIndex((x) => x.key === it.key);
+  if (i >= 0) { S.saved.splice(i, 1); toast('تنحى من المحفوظات'); signal('unsave', it); }
+  else { S.saved.unshift({ key: it.key, kind: it.kind, title: it.title, platform: it.platform, id: it.id, url: it.url, short: it.short, domain: it.domain, channel: it.channel || it.account || it.source, published: it.published, savedAt: new Date().toISOString() }); toast('تحفظ ✓'); signal('save', it); }
+  LS.set('rilzat:saved', S.saved); syncSaved(it.key);
+}
+function syncSaved(key) { const on = S.saved.some((x) => x.key === key); $$(`[data-key="${CSS.escape(key)}"] [data-act="save"]`).forEach((b) => b.classList.toggle('on', on)); }
+function jumpTo(key) {
+  const v = S.items.videos.find((x) => x.key === key);
+  if (v) { if (S.tab !== 'videos') setTab('videos'); let i = S.list.findIndex((x) => x.key === key); if (i < 0) { S.domain = 'all'; updateBadges(); renderFeed(); i = S.list.findIndex((x) => x.key === key); } setTimeout(() => goTo(i, false), 60); return; }
+  const n = S.items.news.find((x) => x.key === key) || S.saved.find((x) => x.key === key);
+  if (n) window.open(n.kind === 'news' || !n.platform ? n.url : origUrl(n), '_blank', 'noopener');
+}
+
+// ---------- الورقة السفلية ----------
+function openSheet(title, html, name = '') {
+  S.sheet = name; $('#sheet-title').textContent = title; $('#sheet-body').innerHTML = html; $('#sheet-body').scrollTop = 0;
+  $('#scrim').classList.remove('hidden'); $('#sheet').classList.add('open'); $('#sheet').setAttribute('aria-hidden', 'false');
+}
+function closeSheet() { S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); }
+$('#scrim').addEventListener('click', closeSheet); $('#sheet-close').addEventListener('click', closeSheet);
+(() => { let y0 = null; const sh = $('#sheet'); sh.addEventListener('touchstart', (e) => { if ($('#sheet-body').scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true }); sh.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) closeSheet(); y0 = null; }, { passive: true }); })();
+
+async function openComments(it) {
+  const yt = it.platform === 'youtube'; const n = it.stats && it.stats.comments;
+  openSheet(`التعليقات${n != null ? ' (' + num(n) + ')' : ''}`, '<div class="note">نجيبو التعليقات…</div>', 'comments');
+  if (!yt) { $('#sheet-body').innerHTML = `<p class="note">${PLAT[it.platform] || 'المنصة'} ما يعطيش التعليقات واللايكات لتطبيقات برا.</p><a class="btn red" href="${esc(it.url)}" target="_blank" rel="noopener">شوفهم في ${PLAT[it.platform] || 'الأصل'}</a>`; return; }
+  const load = async () => {
+    if (S.sheet !== 'comments') return;
+    try {
+      const c = await api('/api/comments?id=' + encodeURIComponent(it.id));
+      if (!c.available) { $('#sheet-body').innerHTML = `<p class="note">${esc(c.reason || 'التعليقات ماهيش متوفرة دركا.')}</p><a class="btn red" href="${esc(origUrl(it))}" target="_blank" rel="noopener">شوف التعليقات في يوتيوب ↗</a>`; clearInterval(S.timers.cmt); return; }
+      $('#sheet-body').innerHTML = (c.comments.length ? c.comments.map((x) => `<div class="cmt"><b dir="auto">${esc(x.author)}</b> <span class="m">· ${esc(ago(x.published))}${x.likes ? ' · 👍 ' + num(x.likes) : ''}</span><div dir="auto">${esc(x.text)}</div></div>`).join('') : '<p class="note">ما كاين حتى تعليق.</p>') + `<p class="note">تتحدث كل 30 ثانية · ${esc(algiers(c.asOf))} (الجزائر)</p>`;
+    } catch { $('#sheet-body').innerHTML = '<p class="note">ما قدرتش نجيب التعليقات دركا.</p>'; }
+  };
+  await load(); clearInterval(S.timers.cmt); S.timers.cmt = setInterval(load, 30000);
+}
+function openWhy(it) {
+  const st = it.stats || {};
+  openSheet('ليش جبتلي هذا؟', `<p style="font-size:16px;font-weight:700;line-height:1.7">${esc(it.reason || 'من الحسابات لي تتبعهم')}</p>
+    ${it.why ? `<p class="note">علاش يفيدك: ${esc(it.why)}</p>` : ''}
+    <p class="note">المجال: ${esc(DOM_AR[it.domain] || '—')} · ${esc(it.channel || it.account || it.source || '')}${it.curated ? ' · مختار ومراجَع' : ''}</p>
+    ${st.asOf ? `<p class="note">الأرقام من ${st.source && st.source.includes('api') ? 'YouTube API' : 'يوتيوب (RSS، ماشي لحظية)'} · ${esc(algiers(st.asOf))} (الجزائر)</p>` : ''}
+    <p class="note">«عجبني» و«ماعجبنيش» وشحال تتفرج يبدلو الترتيب تاع الفيديوهات الجاية.</p>`);
+}
+function openDomains() {
+  const items = S.items[S.tab]; const c = {}; items.forEach((i) => (c[i.domain] = (c[i.domain] || 0) + 1));
+  const opts = [['all', 'الكل', items.length], ...S.meta.domains.map(([k, n]) => [k, n, c[k] || 0]).filter((o) => o[2] > 0)];
+  openSheet(S.tab === 'news' ? 'مجالات الأخبار' : 'المجالات', `<div class="dgrid">${opts.map(([k, n, x]) => `<button class="dbtn ${k === S.domain ? 'on' : ''}" data-act="domain" data-d="${k}">${esc(n)} <small>${x}</small></button>`).join('')}</div>`);
+}
+function rowHTML(x, extra = '') {
+  const yt = x.platform === 'youtube';
+  return `<div class="row" data-act="jump" data-k="${esc(x.key)}" role="button">${yt ? `<img loading="lazy" src="https://i.ytimg.com/vi/${esc(x.id)}/mqdefault.jpg" alt="">` : `<img alt="" style="display:grid">`}<div><div class="t" dir="auto">${esc(x.title)}</div><div class="m">${esc(x.channel || x.account || x.source || '')} · ${esc(DOM_AR[x.domain] || '')} · ${esc(ago(x.published))}</div></div>${extra}</div>`;
+}
+function openSaved() {
+  openSheet(`المحفوظات (${S.saved.length})`, S.saved.length ? S.saved.map((x) => rowHTML(x, `<button class="x" data-act="unsave" data-k="${esc(x.key)}" aria-label="نحّي">✕</button>`)).join('') : '<p class="note">ما حفظت والو مازال. اضغط «حفظ» على أي فيديو ولا خبر.</p>', 'saved');
+}
+function openNew() {
+  const nv = S.items.videos.filter(isNew), nn = S.items.news.filter(isNew);
+  const head = S.since ? `جديد من آخر زيارة (${esc(algiers(new Date(S.since).toISOString()))} الجزائر)` : 'أول زيارة: كلش جديد';
+  openSheet('الجديد', `<p class="note">${head}</p>${nv.length ? `<h3 style="font-size:15px">فيديوهات (${nv.length})</h3>` + nv.slice(0, 40).map((x) => rowHTML(x)).join('') : ''}${nn.length ? `<h3 style="font-size:15px">أخبار (${nn.length})</h3>` + nn.slice(0, 40).map((x) => rowHTML(x)).join('') : ''}${!nv.length && !nn.length ? '<p class="note">ما كاين والو جديد من آخر مرة.</p>' : ''}`);
+}
+function openSearch() {
+  openSheet('بحث', `<input id="q" class="search-in" type="search" placeholder="ابحث في العناوين والقنوات…" autocomplete="off" enterkeyhint="search"><div id="qres"></div>`, 'search');
+  const q = $('#q'); setTimeout(() => q.focus(), 250);
+  q.addEventListener('input', () => {
+    const s = q.value.trim().toLowerCase(); if (s.length < 2) { $('#qres').innerHTML = ''; return; }
+    const r = allItems().filter((x) => (x.title + ' ' + (x.channel || x.account || x.source || '') + ' ' + (DOM_AR[x.domain] || '')).toLowerCase().includes(s)).slice(0, 40);
+    $('#qres').innerHTML = r.length ? r.map((x) => rowHTML(x)).join('') : '<p class="note">ما لقيت والو.</p>';
+  });
+}
+function openSettings() {
+  const need = S.meta && S.meta.votesNeedKey; const has = !!storedKey();
+  openSheet('إعدادات', `
+    <div class="set"><div>التالي وحدو كي يكمل الفيديو</div><label class="sw"><input type="checkbox" data-set="autoNext" ${S.settings.autoNext ? 'checked' : ''}><span></span></label></div>
+    <div class="set"><div>ترجمة عربية تلقائية<small>للفيديوهات لي عنوانها ماهوش بالعربية</small></div><label class="sw"><input type="checkbox" data-set="arDefault" ${S.settings.arDefault ? 'checked' : ''}><span></span></label></div>
+    <div class="set"><div>مفتاح التصويت<small>${need ? (has ? 'مسجل في هذا الجهاز ✓' : 'ماهوش مسجل: «عجبني» ما تخدمش') : 'السيرفر ما يطلبش مفتاح'}</small></div>${need ? (has ? '<button class="btn" data-act="del-key">نحّيه</button>' : '<button class="btn red" data-act="set-key">دخّلو</button>') : ''}</div>
+    <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
+    <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>قريب: المجالات لي تحبها، الحسابات، وإعادة الضبط</small></div></div>
+    <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
+    <p class="note">ريلزات v5</p>`, 'settings');
+}
+
+// ---------- الأخبار ----------
+function newsCard(it) {
+  const saved = S.saved.some((x) => x.key === it.key);
+  return `<article class="ncard" data-key="${esc(it.key)}">
+    <div class="nmeta"><span class="dtag">${esc(DOM_AR[it.domain] || '')}</span><span dir="auto">${esc(it.source || '')}</span><span>· ${esc(ago(it.published))}</span>${isNew(it) ? '<span class="newb" style="color:#fff">جديد</span>' : ''}</div>
+    <a class="ntitle" dir="auto" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
+    ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
+    ${it.why ? `<div class="nwhy">علاش يهمك: ${esc(it.why)}</div>` : ''}
+    <div class="nreason">ليش جبتلي هذا؟ ${esc(it.reason || '')} · ${esc(algiers(it.published))} (الجزائر)${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
+    <div class="nrow">
+      <button class="pill like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-pressed="${it.myVote === 'like'}">${ICON.like} عجبني</button>
+      <button class="pill dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-pressed="${it.myVote === 'dislike'}">${ICON.dislike} ماعجبنيش</button>
+      <button class="pill save ${saved ? 'on' : ''}" data-act="save">${ICON.save} حفظ</button>
+      <button class="pill" data-act="share">${ICON.share}</button>
+    </div></article>`;
+}
+function renderNews() {
+  const list = filtered('news'); const items = S.items.news; const c = {}; items.forEach((i) => (c[i.domain] = (c[i.domain] || 0) + 1));
+  const opts = [['all', 'الكل', items.length], ...S.meta.domains.map(([k, n]) => [k, n, c[k] || 0]).filter((o) => o[2] > 0)];
+  $('#news').innerHTML = `<div class="news-h">${opts.map(([k, n, x]) => `<button class="pill ${k === S.domain ? 'on save' : ''}" data-act="domain" data-d="${k}">${esc(n)} ${x}</button>`).join('')}</div>` +
+    (list.length ? list.map(newsCard).join('') : '<div class="empty">ما كاين حتى خبر هنا دركا.</div>') +
+    `<p class="note">الأخبار من Google News وقائمة مراجعة، آخر 3 أيام، بلا سياسة. الضغط على العنوان يحل المصدر الأصلي.</p>`;
+}
+
+// ---------- التبويبات والقائمة ----------
+function setTab(tab) {
+  if (S.tab === tab) return; S.tab = tab;
+  $$('.tab').forEach((b) => { b.classList.toggle('active', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+  $('#top').classList.toggle('solid', tab === 'news');
+  if (tab === 'news') { watchEnd(); pauseActive(); $('#feed').classList.add('hidden'); $('#news').classList.remove('hidden'); renderNews(); $('#news').scrollTop = 0; updatePlayIcon(false); }
+  else { $('#news').classList.add('hidden'); $('#feed').classList.remove('hidden'); if (!S.list.length || S._domainDirty) { S._domainDirty = false; renderFeed(); } else { const i = S.idx; S.idx = -1; setVH(); $('#feed').scrollTop = i * $('#feed').clientHeight; S._resume = true; activate(i).finally(() => (S._resume = false)); } }
+  updateBadges();
+}
+function setDomain(d) {
+  S.domain = d; updateBadges();
+  if (S.tab === 'videos') { watchEnd(); renderFeed(); } else { renderNews(); S._domainDirty = true; }
+}
+$('.tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+$('#btn-search').addEventListener('click', openSearch);
+$('#btn-bell').addEventListener('click', openNew);
+$('#bottom').addEventListener('click', (e) => {
+  const b = e.target.closest('.nb'); if (!b) return; const n = b.dataset.nav;
+  if (n === 'home') { $$('.nb').forEach((x) => x.classList.toggle('active', x === b)); if (S.tab !== 'videos') setTab('videos'); else if (S.idx > 0) goTo(0, false); }
+  if (n === 'domains') openDomains();
+  if (n === 'play') { if (S.tab !== 'videos') setTab('videos'); else { enableSound(); togglePlay(); } }
+  if (n === 'saved') openSaved();
+  if (n === 'settings') openSettings();
+});
+
+// ---------- PWA ----------
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && S.idx <= 0) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+// كل 10 دقايق: نحدّثو الأخبار والفيديوهات الجاية بلا ما نقطعو اللي راك تتفرج فيه
+setInterval(async () => { try { const n = await api('/api/feed?tab=news'); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
+setVH();
+boot();
