@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v12 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v13 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -461,6 +461,8 @@ document.addEventListener('click', async (e) => {
     case 'sig': { const k2 = b.dataset.key; const it2 = findItem(k2); if (!it2) break; const r = await postKey('/api/signal', { key: k2, type: b.dataset.t }); if (r) { toast(SIG_AR[b.dataset.t] || 'تسجل'); closeSheet(); setTimeout(refreshUpcoming, 300); } break; }
     case 'smart': openSmart(); break;
     case 'prio': { const r = await postKey('/api/prefs', { priority: { [b.dataset.d]: +b.dataset.v } }); if (r) { openSmart(); S._dirty = true; } break; }
+    case 'wt': { const cur = (S._ins && S._ins.weights && S._ins.weights.ranking) || {}; const w = {}; for (const [k] of WT_KEYS) w[k] = +(cur[k] || 0).toFixed(3); w[b.dataset.k] = Math.max(0, Math.min(1, +(w[b.dataset.k] + +b.dataset.v).toFixed(3))); const r = await postKey('/api/prefs', { weights: w }); if (r) { openSmart(); S._dirty = true; } break; }
+    case 'wt-reset': { const r = await postKey('/api/prefs', { weights: null }); if (r) { toast('رجعت الأوزان الافتراضية'); openSmart(); S._dirty = true; } break; }
     case 'mode': { const r = await postKey('/api/prefs', { mode: b.dataset.m }); if (r) { toast('تبدّل الوضع'); openSmart(); S._dirty = true; } break; }
     case 'unblock': { const r = await postKey('/api/prefs', { unblock: b.dataset.c }); if (r) { toast('ترفع الحظر'); openSmart(); S._dirty = true; } break; }
     case 'incl': { const r = await postKey('/api/prefs', { includeTopic: b.dataset.t }); if (r) { openSmart(); S._dirty = true; } break; }
@@ -475,6 +477,7 @@ document.addEventListener('click', async (e) => {
     case 'dm-reset-name': dmSave(b.dataset.d, true); break;
     case 'dm-archive': case 'dm-restore': dmArchive(b.dataset.d, act === 'dm-archive'); break;
     case 'dm-sources': openSources(b.dataset.d); break;
+    case 'src-trust': if (await mgmt('/api/sources', { action: 'trust', code: b.dataset.d, channelId: b.dataset.c, grade: b.dataset.g })) { S._dirty = true; toast('تسجلت درجة الثقة'); await openSources(b.dataset.d); } break;
     case 'src-act': srcAct(b.dataset.d, b.dataset.c, b.dataset.a, b.dataset.n); break;
     case 'dom-act': { const r = await postKey('/api/domains', { action: b.dataset.a, code: b.dataset.d }); if (r) { toast(b.dataset.a === 'refresh' ? 'نعاودو ندوّرو…' : 'تم'); if (b.dataset.a !== 'refresh') { S.meta = await api('/api/meta'); S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n)); await loadFeeds(); renderAll(); } openDomains(); } break; }
     case 'tr': if (it) setCap(it, capMode(it) === 'ar' ? 'off' : 'ar'); break;
@@ -661,15 +664,19 @@ async function dmSave(code, reset) {
 }
 async function dmArchive(code, on) { if (await mgmt('/api/domains', { action: on ? 'archive' : 'restore', code })) await dmAfter(on ? 'تأرشف المجال، تقدر ترجعو' : 'رجع المجال'); }
 const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
+const WT_KEYS = [['interest', 'اهتمامك'], ['value', 'القيمة'], ['goals', 'أهدافك'], ['cred', 'المصداقية'], ['fresh', 'الحداثة']];
+const TRUST_AR = { high: 'موثوق', normal: 'عادي', low: 'ضعيف الثقة' };
+const actTxt = (a) => !a || a.state === 'unknown' ? 'النشاط: ما نعرفوش بعد' : a.state === 'dormant' ? `خامل: آخر فيديو قبل ${a.days} يوم` : `نشط: آخر فيديو قبل ${a.days} يوم`;
 async function openSources(code) {
   let r; try { r = await api('/api/sources?domain=' + encodeURIComponent(code)); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو المصادر'); return; }
   const rows = r.sources.map((x) => {
     const n = esc(x.name); const c = esc(x.channelId); const d = esc(code); const nm = esc(x.name);
     const btn = (a, t, label) => `<button class="pill" data-act="src-act" data-d="${d}" data-c="${c}" data-a="${a}" data-n="${nm}" aria-label="${label} ${n}">${t}</button>`;
-    return `<div class="mrow ${x.status !== 'active' ? 'arch' : ''}"><div class="mname"><b dir="auto">${n}</b> ${x.status !== 'active' ? `<span class="badge warn">${SRC_ST[x.status]}</span>` : ''}<div class="note">${x.origin === 'catalog' ? 'من الكتالوج' : 'مصدر مكتشف'}</div></div>
-      <div class="nrow">${x.status === 'removed' ? btn('restore', 'استرجاع', 'استرجع') : `${btn(x.status === 'muted' ? 'unmute' : 'mute', x.status === 'muted' ? 'ألغِ الكتم' : 'اكتم', x.status === 'muted' ? 'ألغِ كتم' : 'اكتم')}${btn('remove', 'حذف', 'احذف')}`}</div></div>`;
+    return `<div class="mrow ${x.status !== 'active' ? 'arch' : ''}"><div class="mname"><b dir="auto">${n}</b> ${x.status !== 'active' ? `<span class="badge warn">${SRC_ST[x.status]}</span>` : ''}${x.activity && x.activity.state === 'dormant' ? '<span class="badge warn">خامل</span>' : ''}${x.trust && x.trust !== 'normal' ? `<span class="badge">${TRUST_AR[x.trust]}</span>` : ''}<div class="note">${x.origin === 'catalog' ? 'من الكتالوج' : 'مصدر مكتشف'} · ${esc(actTxt(x.activity))}</div></div>
+      <div class="nrow">${x.status === 'removed' ? btn('restore', 'استرجاع', 'استرجع') : `${btn(x.status === 'muted' ? 'unmute' : 'mute', x.status === 'muted' ? 'ألغِ الكتم' : 'اكتم', x.status === 'muted' ? 'ألغِ كتم' : 'اكتم')}${btn('remove', 'حذف', 'احذف')}`}</div>
+      <div class="nrow" role="group" aria-label="درجة الثقة في ${n}">${['high', 'normal', 'low'].map((g) => `<button class="pill ${(x.trust || 'normal') === g ? 'on save' : ''}" data-act="src-trust" data-d="${d}" data-c="${c}" data-g="${g}" aria-pressed="${(x.trust || 'normal') === g}" aria-label="ثقة ${TRUST_AR[g]} ${n}">${TRUST_AR[g]}</button>`).join('')}</div></div>`;
   }).join('');
-  openSheet('مصادر: ' + r.name, `<p class="note">الكتم يخبّي فيديوهات المصدر من الصفحات وتقدر ترجعها. الحذف يوقّف المصدر نهائيا لهذا المجال (تقدر تسترجعو من هنا).</p>${rows || '<p class="note">ما كاش مصادر يوتيوب مسجلة لهذا المجال (الأخبار تجي من مواقع، ماشي من قنوات).</p>'}
+  openSheet('مصادر: ' + r.name, `<p class="note">الكتم يخبّي فيديوهات المصدر من الصفحات وتقدر ترجعها. درجة الثقة تأثر على الترتيب عندك برك (موثوق يطلع، ضعيف ينزل). «خامل» = ما نشرش فيديو أكثر من ${r.dormantDays || 60} يوم. الحذف يوقّف المصدر نهائيا لهذا المجال (تقدر تسترجعو من هنا).</p>${rows || '<p class="note">ما كاش مصادر يوتيوب مسجلة لهذا المجال (الأخبار تجي من مواقع، ماشي من قنوات).</p>'}
     <button class="btn" style="width:100%;margin-top:12px" data-act="manage-domains">رجوع للإدارة</button>`, 'dsources');
 }
 async function srcAct(code, ch, a, name) {
@@ -679,6 +686,7 @@ async function srcAct(code, ch, a, name) {
 async function openSmart() {
   openSheet('ذكاء التوصيات', '<p class="note">نحسبو…</p>', 'smart');
   let d; try { const k = storedKey(); d = await api('/api/insights', { credentials: 'same-origin', headers: needKey() && k ? { 'x-vote-key': k } : {} }); } catch (e) { $('#sheet-body').innerHTML = e && e.status === 403 ? '<p class="note">دخّل كلمة السر باش تشوف واش تعلّم التطبيق عليك.</p><button class="btn red" data-act="login">دخول</button>' : '<p class="note">ما قدرتش نجيب المعطيات دركا.</p>'; return; }
+  S._ins = d;
   const list = (a) => a && a.length ? a.map((x) => esc(x.name)).join('، ') : '—';
   const sat = d.satisfaction || {};
   const prio = d.priority || {};
@@ -691,8 +699,9 @@ async function openSmart() {
     <h3 class="sh">مواضيع نقصتها</h3><div class="note">${(d.negativeTopics || []).length ? d.negativeTopics.map(esc).join('، ') : '—'}${(d.excludedTopics || []).map((t) => ` <button class="pill" data-act="incl" data-t="${esc(t)}">${esc(t)} ✕</button>`).join('')}</div>
     <h3 class="sh">أسباب الرفض</h3><div class="note">${Object.entries(d.reasons || {}).map(([k, v]) => `${esc((REASONS.find((r) => r[0] === k) || [k, k === 'none' ? 'بلا سبب' : k])[1])}: ${v}`).join(' · ') || '—'}${d.shallowAversion ? `<br>رفضك للمحتوى السطحي: ${Math.round(d.shallowAversion * 100)}% (نعطيو وزن أكبر للعمق)` : ''}</div>
     <h3 class="sh">الوضعية</h3><div class="nrow">${Object.entries(d.modes).map(([k, n]) => `<button class="pill ${d.mode === k ? 'on save' : ''}" data-act="mode" data-m="${k}">${esc(n)}</button>`).join('')}</div>
+    <h3 class="sh">أوزان الترتيب${d.weights.rankingCustom ? ' <span class="badge">معدّلة</span>' : ''}</h3>${WT_KEYS.map(([k, n]) => { const v = d.weights.ranking[k] || 0; return `<div class="set"><div>${n}</div><div class="nrow" style="margin:0"><button class="pill" data-act="wt" data-k="${k}" data-v="-0.05" aria-label="نقص وزن ${n}">−</button><b style="min-width:40px;text-align:center">${Math.round(v * 100)}%</b><button class="pill" data-act="wt" data-k="${k}" data-v="0.05" aria-label="زيد وزن ${n}">+</button></div></div>`; }).join('')}${d.weights.rankingCustom ? '<button class="pill" data-act="wt-reset" style="margin-top:6px">رجّع الأوزان الافتراضية</button>' : ''}
     <h3 class="sh">أولويات المجالات</h3>${d.domains.map(([k, n]) => `<div class="set"><div>${esc(n)}</div><div class="nrow" style="margin:0"><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.max(-2, (prio[k] || 0) - 1)}" aria-label="نقص أولوية ${esc(n)}">−</button><b style="min-width:26px;text-align:center">${prio[k] > 0 ? '+' : ''}${prio[k] || 0}</b><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.min(2, (prio[k] || 0) + 1)}" aria-label="زيد أولوية ${esc(n)}">+</button></div></div>`).join('')}
-    <h3 class="sh">كيفاش نختارو</h3><p class="note">الترتيب: اهتمامك 30% · القيمة 25% · أهدافك 20% · المصداقية 15% · الحداثة 10%، ناقص عقوبات (سطحي، مكرر، مبالغة).<br>الخلطة: ${Math.round(d.weights.mix.matched * 100)}% مطابق · ${Math.round(d.weights.mix.related * 100)}% مرتبط · ${Math.round(d.weights.mix.discovery * 100)}% اكتشاف · ${Math.round(d.weights.mix.test * 100)}% تجربة.<br>النقاط: فكرة مشروع +30 · المزيد +25 · حفظ +20 · عجبني +15 · إعادة +8 · كمّلتو +5 · تفويت −3 · ماعجبنيش −20 · سطحي −25 · غير موثوق −40 · حظر = استبعاد.<br>الذاكرة: 24 ساعة، أسبوع، شهر، وطويلة المدى. المجالات الأساسية ما تتنساش بسبب اهتمام مؤقت.<br>التخزين: ${d.store === 'upstash' ? 'دائم (Upstash)' : 'محلي'} · ${d.totals.votes} تصويت · ${d.totals.signals} إشارة</p>
+    <h3 class="sh">كيفاش نختارو</h3><p class="note">الترتيب: ${WT_KEYS.map(([k, n]) => n + ' ' + Math.round((d.weights.ranking[k] || 0) * 100) + '%').join(' · ')}، ناقص عقوبات (سطحي، مكرر، مبالغة).<br>الخلطة: ${Math.round(d.weights.mix.matched * 100)}% مطابق · ${Math.round(d.weights.mix.related * 100)}% مرتبط · ${Math.round(d.weights.mix.discovery * 100)}% اكتشاف · ${Math.round(d.weights.mix.test * 100)}% تجربة.<br>النقاط: فكرة مشروع +30 · المزيد +25 · حفظ +20 · عجبني +15 · إعادة +8 · كمّلتو +5 · تفويت −3 · ماعجبنيش −20 · سطحي −25 · غير موثوق −40 · حظر = استبعاد.<br>الذاكرة: 24 ساعة، أسبوع، شهر، وطويلة المدى. المجالات الأساسية ما تتنساش بسبب اهتمام مؤقت.<br>التخزين: ${d.store === 'upstash' ? 'دائم (Upstash)' : 'محلي'} · ${d.totals.votes} تصويت · ${d.totals.signals} إشارة</p>
     <button class="btn" style="width:100%;margin-top:8px;border-color:var(--red);color:var(--red)" data-act="reset">إعادة ضبط الخوارزمية</button>`;
 }
 function rowHTML(x, extra = '') {
@@ -726,7 +735,7 @@ function openSettings() {
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v12</p>`, 'settings');
+    <p class="note">ريلزات v13</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

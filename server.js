@@ -177,8 +177,12 @@ async function refreshVideos() {
   const errors = [];
   const since = Date.now() - VIDEO_DAYS * 864e5;
   const byId = new Map();
+  cache.channelLast = cache.channelLast && typeof cache.channelLast === 'object' ? cache.channelLast : {};
   res.forEach((r, i) => {
     if (!Array.isArray(r)) { errors.push(`${chans[i]}: ${r && r.error}`); return; }
+    // الخمول: آخر فيديو منشور في RSS (مهما كان قديم)؛ فشل الجلب ما يبدّلش المعلومة القديمة
+    const last = r.reduce((m, v) => { const t = Date.parse(v.published); return Number.isFinite(t) && t > m ? t : m; }, 0);
+    if (last) cache.channelLast[chans[i]] = new Date(last).toISOString(); else if (r.length === 0) cache.channelLast[chans[i]] = cache.channelLast[chans[i]] || null;
     const lim = custom.has(chans[i]) ? Date.now() - CUSTOM_DAYS * 864e5 : since;
     for (const v of r) if (Date.parse(v.published) >= lim) byId.set(v.id, { ...v, domain: primaryDomain[v.channelId], discovered: custom.has(chans[i]) || undefined });
   });
@@ -264,7 +268,7 @@ function feed(tab, domain, personal, owner) {
   const votes = personal ? feedback.votes : [];
   const sigs = personal ? signals.items : [];
   const pr = personal ? prefs : { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
-  return rank.rankItems(items, votes, { now: Date.now(), signals: sigs, prefs: pr, listedChannels: listed, pausedDomains: domain && domain !== 'all' ? [] : paused, newDomains: personal ? udomains.list.filter((d) => d.code.startsWith('u_') && Date.now() - Date.parse(d.createdAt) < 7 * 864e5).map((d) => d.code) : [] });
+  return rank.rankItems(items, votes, { now: Date.now(), signals: sigs, prefs: pr, trust: owner ? D.trustMap(udomains) : {}, listedChannels: listed, pausedDomains: domain && domain !== 'all' ? [] : paused, newDomains: personal ? udomains.list.filter((d) => d.code.startsWith('u_') && Date.now() - Date.parse(d.createdAt) < 7 * 864e5).map((d) => d.code) : [] });
 }
 const cleanKeywords = D.cleanKeywords;
 const validDomainCode = D.validCode;
@@ -395,6 +399,8 @@ const server = http.createServer(async (req, res) => {
         if (b.unblock) feedback.votes = feedback.votes.filter((v) => !(v.reason === 'block_account' && v.channel === b.unblock));
         if (b.excludeTopic) { const t = rank.tokens(b.excludeTopic)[0]; if (t && !prefs.excludedTopics.includes(t)) prefs.excludedTopics.push(t); }
         if (b.includeTopic) prefs.excludedTopics = prefs.excludedTopics.filter((t) => t !== b.includeTopic);
+        if (b.weights === null) delete prefs.weights;
+        else if (b.weights && typeof b.weights === 'object') { const w = {}; for (const k of Object.keys(rank.RANK_W)) if (b.weights[k] != null) { const n = Number(b.weights[k]); if (!Number.isFinite(n) || n < 0 || n > 1) return { ok: false, status: 400, error: 'weights' }; w[k] = n; } if (!Object.values({ ...rank.RANK_W, ...w }).some((x) => x > 0)) return { ok: false, status: 400, error: 'weights' }; prefs.weights = { ...(prefs.weights || {}), ...w }; }
         if (b.mix && typeof b.mix === 'object') { const m = {}; for (const k of ['matched', 'related', 'discovery', 'test']) if (b.mix[k] != null) { const n = Number(b.mix[k]); if (!Number.isFinite(n)) return { ok: false, status: 400, error: 'mix' }; m[k] = Math.max(0, Math.min(1, n)); } const sum = Object.values({ ...rank.MIX, ...m }).reduce((a, c) => a + c, 0); if (sum > 0.95 && sum < 1.05) prefs.mix = m; }
         return { ok: true, body: () => prefs };
       });
@@ -463,10 +469,12 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST') {
         const code = u.searchParams.get('domain'); if (!validDomainCode(code)) return send(res, 400, { error: 'code' });
         const list = D.sources(DOMAINS, udomains, code, accounts, baseOf); if (!list) return send(res, 404, { error: 'domain' });
-        return send(res, 200, { domain: code, name: domainName(code), sources: list });
+        const last = cache.channelLast || {};
+        return send(res, 200, { domain: code, name: domainName(code), dormantDays: D.DORMANT_DAYS, sources: list.map((x) => ({ ...x, activity: D.dormancy(last[x.channelId]) })) });
       }
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
       if (!validDomainCode(b.code)) return send(res, 400, { error: 'code' });
+      if (b.action === 'trust') return mutateDomains(res, () => D.setTrust(DOMAINS, udomains, b.code, b.channelId, b.grade, accounts, baseOf));
       return mutateDomains(res, () => D.setSource(DOMAINS, udomains, b.code, b.channelId, b.action, accounts, baseOf));
     }
     if (u.pathname === '/api/votes') return !canVote ? send(res, 403, { error: 'auth' }) : send(res, 200, Object.fromEntries(feedback.votes.map((v) => [v.key, v.vote])));
