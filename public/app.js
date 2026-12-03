@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v20 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v21 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -800,6 +800,7 @@ async function openReport() { // التقرير الأسبوعي (F-11): أرق�
       <tr><td>أيام نشطة</td><td>${+w.activeDays}/7</td><td>${+p.activeDays}/7</td><td></td></tr></tbody></table>
     <p class="note">${Object.entries(SIG).map(([k, n]) => `${n} ${+w.signals[k] || 0}`).join(' · ')}${w.completionRate != null ? ` · نسبة الإكمال ${Math.round(w.completionRate * 100)}%` : ''}</p>
     ${d.quality ? `<h3 class="sh">جودة لي تتفرج فيه (قيمة المحتوى /100)</h3><p class="note">لي عجبوك/حفظتهم: ${d.quality.liked ? `${+d.quality.liked.avg} (${+d.quality.liked.n})` : '—'} · لي رفضتهم: ${d.quality.disliked ? `${+d.quality.disliked.avg} (${+d.quality.disliked.n})` : '—'} · وقت المشاهدة على محتوى عالي القيمة: ${d.quality.highValueWatchPct == null ? '—' : +d.quality.highValueWatchPct + '%'}</p>` : ''}
+    ${d.topics && d.topics.list.length ? `<h3 class="sh">خريطة المواضيع (آخر ${+d.topics.days} يوم)</h3><table class="lab"><tr><th>الموضوع</th><th>تفاعلت</th><th>رفضت</th><th>في الفيد درك</th></tr>${d.topics.list.slice(0, 12).map((t) => `<tr><td>${esc(t.label)}</td><td>${+t.engaged}</td><td>${+t.rejected}</td><td>${+t.available}</td></tr>`).join('')}</table>${d.topics.untouched.length ? `<p class="note">مواضيع كاين منها في الفيد وما تفاعلتش معاها هاذ الشهر: ${d.topics.untouched.map(esc).join('، ')}</p>` : ''}<p class="note">«تفاعلت» = عجبني، حفظ، فكرة، قابل للتطبيق، ولا كملتو. الموضوع محسوب من كلمات العنوان والوصف برك.</p>` : ''}
     <h3 class="sh">وين جات الفايدة</h3><p class="note">${d.topDomains.length ? d.topDomains.map((x) => `${esc(x.name)}: ${+x.useful} مفيد، ${+x.like} 👍، ${+x.dislike} 👎`).join('<br>') : '—'}</p>
     <h3 class="sh">أكثر حسابات فادوك</h3><p class="note">${d.topChannels.length ? d.topChannels.map((x) => `${esc(x.name)} (${+x.useful})`).join(' · ') : '—'}</p>
     <h3 class="sh">اقتراحات (حسب القيمة ثم التكلفة)</h3>${d.suggestions.map((x) => `<div class="set"><div dir="auto">${esc(x.text)}<small>${'★'.repeat(x.value)} · ${x.needsApproval ? 'يحتاج موافقتك' : x.cost === 0 ? '0$' : ''}</small></div></div>`).join('')}
@@ -952,7 +953,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v20</p>`, 'settings');
+    <p class="note">ريلزات v21</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
