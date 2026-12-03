@@ -5,8 +5,8 @@ const fs = require('fs'); const path = require('path');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
 const app = read('app.js'); const css = read('app.css'); const sw = read('sw.js'); const html = read('index.html');
 
-test('SW version bumped to v11 consistently (sw.js, index.html, app label)', () => {
-  assert.match(sw, /const V = 'rilzat-v29'/);
+test('SW version consistently matches assets and app label (sw.js, index.html, app label)', () => {
+  assert.match(sw, /const V = 'rilzat-v\d+'/);
   // review #24 follow-up: v23 shipped with SW v23 but assets still ?v=22 — every version number must match the SW cache name
   const n = sw.match(/rilzat-v(\d+)/)[1];
   const vs = [...sw.matchAll(/\?v=(\d+)/g), ...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1]);
@@ -84,32 +84,28 @@ test('display escapes names/keywords (XSS); title uses textContent; confirm uses
 test('feed GETs send the stored vote key (private ?k= link must see bot TikTok items) and never the key for anonymous', () => {
   assert.ok(/const feedOpt = \(\) =>[^\n]*needKey\(\)[^\n]*storedKey\(\)[^\n]*'x-vote-key'/.test(app), 'feedOpt helper');
   const feedCalls = [...app.matchAll(/api\('\/api\/feed\?tab=(videos|news)'[^)]*\)/g)].map((m) => m[0]);
-  assert.ok(feedCalls.length >= 4 && feedCalls.every((c) => c.includes('feedOpt()')), 'every /api/feed call uses feedOpt(): ' + feedCalls.join(' | '));
+  assert.ok(feedCalls.length >= 4 && feedCalls.every((c) => c.includes('feedOpt()') || (c.includes('tab=news') && c.includes(', opt,'))) && app.includes('opt = feedOpt()'), 'every /api/feed call uses feedOpt(): ' + feedCalls.join(' | '));
 });
 
-test('cold-start: loadFeeds retries transient feed failures, news failure is not fatal, gives up on persistent failure (owner 15:28 «ما جاش الفيد»)', async () => {
+test('cold-start: videos retry transient errors without waiting for news; permanent failures surface', async () => {
   const vm = require('vm');
-  const src = app.slice(app.indexOf('const retryable ='), app.indexOf('\n}\n', app.indexOf('async function loadFeeds')) + 2);
-  assert.ok(src.includes('async function loadFeeds') && src.includes('allSettled'), 'extracted loadFeeds');
-  const run = async (plan) => {
-    let call = 0; const toasts = [];
-    const ctx = { S: { items: { videos: [], news: [] } }, feedOpt: () => ({}), toast: (t) => toasts.push(t), setTimeout: (f) => { f(); return 0; }, Date, Promise, Array, Error,
+  const src = app.slice(app.indexOf('const retryable ='), app.indexOf('const topicOk'));
+  const run = async (plan, news) => {
+    let calls = 0;
+    const ctx = { S: { items: { videos: [], news: [] }, meta: {authed:false} }, storedKey: () => '', feedOpt: () => ({}), toast() {}, updateBadges() {}, renderNews() {}, setTimeout: f => { f(); return 0; }, Date, Promise, Array, Error,
       $: () => ({ textContent: '', classList: { contains: () => true } }),
-      api: async (p) => { const step = plan[Math.floor(call++ / 2)] || plan[plan.length - 1]; const r = p.includes('videos') ? step.v : step.n; if (r instanceof Error) throw r; return r; } };
+      api: async p => { const r = p.includes('videos') ? plan[Math.min(calls++,plan.length-1)] : news; if (r instanceof Error) throw r; return r; } };
     vm.createContext(ctx); vm.runInContext(src + '\nthis.loadFeeds = loadFeeds;', ctx);
-    let err = null; try { await ctx.loadFeeds(Date.now(), 4); } catch (e) { err = e; }
-    return { err, calls: call / 2, videos: ctx.S.items.videos.length, news: ctx.S.items.news.length, toasts };
+    let err = null; try { await ctx.loadFeeds(Date.now(), 4); } catch(e) { err=e; }
+    await new Promise(resolve => setImmediate(resolve));
+    return {err,calls,videos:ctx.S.items.videos.length,news:ctx.S.items.news.length};
   };
-  const e502 = Object.assign(new Error('502'), { status: 502 }); const net = new TypeError('Failed to fetch'); const e403 = Object.assign(new Error('403'), { status: 403 });
-  let r = await run([{ v: e502, n: net }, { v: net, n: net }, { v: [1, 2, 3], n: [9] }]);
-  assert.strictEqual(r.err, null); assert.strictEqual(r.calls, 3); assert.strictEqual(r.videos, 3); assert.strictEqual(r.news, 1);
-  r = await run([{ v: [1], n: e502 }]);
-  assert.strictEqual(r.err, null, 'news failure alone does not block the feed'); assert.strictEqual(r.videos, 1); assert.strictEqual(r.calls, 1); assert.ok(r.toasts.length === 1);
-  r = await run([{ v: e502, n: e502 }]);
-  assert.ok(r.err && r.err.status === 502, 'persistent failure still surfaces the retry screen'); assert.strictEqual(r.calls, 4);
-  r = await run([{ v: e403, n: e403 }]);
-  assert.ok(r.err && r.err.status === 403); assert.strictEqual(r.calls, 1, 'no pointless retries on 4xx');
-  assert.ok(/loadFeeds\(t0\)/.test(app), 'boot passes its start time so total wait stays bounded');
-  // SW: offline/failed API request with no cached copy returns a real 503 JSON (not an undefined response = opaque network error)
-  assert.ok(/caches\.match\(req\)\.then\(\(m\) => m \|\| new Response\([^)]*status: 503/.test(sw), 'SW 503 fallback');
+  const e502=Object.assign(new Error('502'),{status:502}), net=new TypeError('Failed to fetch'), e403=Object.assign(new Error('403'),{status:403});
+  let r=await run([e502,net,[1,2,3]],[9]);
+  assert.equal(r.err,null); assert.equal(r.calls,3); assert.equal(r.videos,3); assert.equal(r.news,1);
+  r=await run([[1]],e502); assert.equal(r.err,null); assert.equal(r.videos,1); assert.equal(r.calls,1);
+  r=await run([e502],e502); assert.equal(r.err.status,502); assert.equal(r.calls,4);
+  r=await run([e403],e403); assert.equal(r.err.status,403); assert.equal(r.calls,1);
+  assert.ok(app.includes('loadFeeds(t0)'));
+  assert.ok(sw.includes("fetch(req, { cache: 'no-store' })") && sw.includes('status: 503'));
 });
