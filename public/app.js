@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v8 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v9 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -63,7 +63,7 @@ function voteKey(ask = true) {
 function openLogin(msg = '') {
   openSheet('الدخول', `<p class="note">${esc(msg || 'دخّل كلمة السر باش يتسجل التصويت والحفظ والإشارات في حسابك.')}</p>
     <form id="login-form" class="login" autocomplete="on">
-      <input id="login-pass" type="password" name="password" autocomplete="current-password" placeholder="كلمة السر" maxlength="200" required dir="ltr">
+      <input id="login-pass" type="password" name="password" autocomplete="current-password" placeholder="كلمة السر" maxlength="200" required dir="ltr" aria-label="كلمة السر">
       <button class="btn red" type="submit">دخول</button>
     </form><p id="login-err" class="note" role="alert"></p>`, 'login');
   setTimeout(() => { const i = $('#login-pass'); if (i) i.focus(); }, 50);
@@ -204,7 +204,7 @@ function slideHTML(it, i) {
     <span class="time">0:00${it.duration ? ' / ' + clock(it.duration) : ''}</span>
     <div class="prog" data-act="seek" role="slider" aria-label="التقدم"><i><b></b></i></div>
     <button class="cb spd" data-act="speed" aria-label="السرعة">${S.rate}x</button>
-    <button class="cb cc ${capMode(it) !== 'off' ? 'on' : ''}" data-act="cc" aria-label="الترجمة">CC</button>
+    <button class="cb cc ${capMode(it) !== 'off' ? 'on' : ''}" data-act="cc" aria-label="الترجمة" aria-pressed="${capMode(it) !== 'off'}">CC</button>
     <button class="cb" data-act="fs" aria-label="شاشة كاملة">${ICON.fs}</button>
   </div>` : ''}
 </section>`;
@@ -603,7 +603,7 @@ async function openSmart() {
     <h3 class="sh">مواضيع نقصتها</h3><div class="note">${(d.negativeTopics || []).length ? d.negativeTopics.map(esc).join('، ') : '—'}${(d.excludedTopics || []).map((t) => ` <button class="pill" data-act="incl" data-t="${esc(t)}">${esc(t)} ✕</button>`).join('')}</div>
     <h3 class="sh">أسباب الرفض</h3><div class="note">${Object.entries(d.reasons || {}).map(([k, v]) => `${esc((REASONS.find((r) => r[0] === k) || [k, k === 'none' ? 'بلا سبب' : k])[1])}: ${v}`).join(' · ') || '—'}${d.shallowAversion ? `<br>رفضك للمحتوى السطحي: ${Math.round(d.shallowAversion * 100)}% (نعطيو وزن أكبر للعمق)` : ''}</div>
     <h3 class="sh">الوضعية</h3><div class="nrow">${Object.entries(d.modes).map(([k, n]) => `<button class="pill ${d.mode === k ? 'on save' : ''}" data-act="mode" data-m="${k}">${esc(n)}</button>`).join('')}</div>
-    <h3 class="sh">أولويات المجالات</h3>${d.domains.map(([k, n]) => `<div class="set"><div>${esc(n)}</div><div class="nrow" style="margin:0"><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.max(-2, (prio[k] || 0) - 1)}">−</button><b style="min-width:26px;text-align:center">${prio[k] > 0 ? '+' : ''}${prio[k] || 0}</b><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.min(2, (prio[k] || 0) + 1)}">+</button></div></div>`).join('')}
+    <h3 class="sh">أولويات المجالات</h3>${d.domains.map(([k, n]) => `<div class="set"><div>${esc(n)}</div><div class="nrow" style="margin:0"><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.max(-2, (prio[k] || 0) - 1)}" aria-label="نقص أولوية ${esc(n)}">−</button><b style="min-width:26px;text-align:center">${prio[k] > 0 ? '+' : ''}${prio[k] || 0}</b><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.min(2, (prio[k] || 0) + 1)}" aria-label="زيد أولوية ${esc(n)}">+</button></div></div>`).join('')}
     <h3 class="sh">كيفاش نختارو</h3><p class="note">الترتيب: اهتمامك 30% · القيمة 25% · أهدافك 20% · المصداقية 15% · الحداثة 10%، ناقص عقوبات (سطحي، مكرر، مبالغة).<br>الخلطة: ${Math.round(d.weights.mix.matched * 100)}% مطابق · ${Math.round(d.weights.mix.related * 100)}% مرتبط · ${Math.round(d.weights.mix.discovery * 100)}% اكتشاف · ${Math.round(d.weights.mix.test * 100)}% تجربة.<br>النقاط: فكرة مشروع +30 · المزيد +25 · حفظ +20 · عجبني +15 · إعادة +8 · كمّلتو +5 · تفويت −3 · ماعجبنيش −20 · سطحي −25 · غير موثوق −40 · حظر = استبعاد.<br>الذاكرة: 24 ساعة، أسبوع، شهر، وطويلة المدى. المجالات الأساسية ما تتنساش بسبب اهتمام مؤقت.<br>التخزين: ${d.store === 'upstash' ? 'دائم (Upstash)' : 'محلي'} · ${d.totals.votes} تصويت · ${d.totals.signals} إشارة</p>
     <button class="btn" style="width:100%;margin-top:8px;border-color:var(--red);color:var(--red)" data-act="reset">إعادة ضبط الخوارزمية</button>`;
 }
@@ -638,7 +638,7 @@ function openSettings() {
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v8</p>`, 'settings');
+    <p class="note">ريلزات v9</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
