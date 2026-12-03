@@ -305,6 +305,30 @@
   },
   {
     "platform": "youtube",
+    "channelId": "UCM-QTGNKNwTz0nKIPK-PYeA",
+    "name": "ثروة حلال | Tharwa Halal",
+    "domain": "trade",
+    "status": "نشيط (جديد)",
+    "note": "أسهم حلال وفلاتر شرعية، تعليمي برك. قناة جديدة صغيرة: نراقب الجودة"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCJ7kcc-DCUoe-k8NIciGhLQ",
+    "name": "Hamdi Mohamud",
+    "domain": "trade",
+    "status": "نشيط",
+    "note": "استثمار حلال (فحص سهم/ETF، حساب وساطة أمريكي ما يتطبقش ديما في الجزائر). القناة تنشر حتى AI/Claude Code"
+  },
+  {
+    "platform": "youtube",
+    "channelId": "UCJ7kcc-DCUoe-k8NIciGhLQ",
+    "name": "Hamdi Mohamud",
+    "domain": "ai",
+    "status": "نشيط",
+    "note": "فيديوهات Claude Code و AI (مجال ثانوي؛ المجال الأساسي trade)"
+  },
+  {
+    "platform": "youtube",
     "channelId": "UCOvUwFo7JVTRHBL5h4B-cXg",
     "name": "Ahmed Hisham Banknote",
     "domain": "money",
