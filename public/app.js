@@ -99,8 +99,19 @@ function watchTick(playing, cur, dur) {
   w.last = playing ? now : null;
   if (dur > 0) w.maxPct = Math.max(w.maxPct, cur / dur);
 }
+// مكافحة تضييع الوقت: كي تتفرّج 3 متشابهين متتاليين (أكثر من 5 ثواني كل واحد) نقترح مرة وحدة في الجلسة
+function wasteCheck(it, ms) {
+  if (!window.Waste || S._wasteShown || ms < 5000) return;
+  S._hist = (S._hist || []).concat([it]).slice(-5);
+  const why = Waste.check(S._hist); if (!why) return;
+  S._wasteShown = true;
+  const el = document.createElement('div'); el.className = 'waste'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'اقتراح');
+  el.innerHTML = `<p>${why === 'channel' ? 'شفت 3 فيديوهات متتالية من نفس الحساب.' : 'شفت 3 فيديوهات متتالية في نفس الموضوع.'} نبدّلو لحاجة مختلفة؟</p><div class="nrow"><button class="pill on save" data-act="waste-go">إيه، بدّل</button><button class="pill" data-act="waste-no">عادي، كمّل</button></div>`;
+  document.body.appendChild(el);
+}
 function watchEnd() {
   const w = S.watch; if (!w) return; S.watch = null;
+  try { wasteCheck(w.it, w.ms); } catch {}
   if (w.done) return;
   if (w.ms < 3000) signal('skip', w.it, { ms: Math.round(w.ms) });
   else signal('watch', w.it, { ms: Math.round(w.ms), pct: +w.maxPct.toFixed(3) });
@@ -470,6 +481,8 @@ document.addEventListener('click', async (e) => {
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
     case 'manage-domains': openManage(); break;
     case 'social': openSocial(); break;
+    case 'waste-go': { const last = (S._hist || []).slice(-1)[0]; const j = window.Waste ? Waste.nextDifferent(S.list, S.idx, last) : -1; document.querySelector('.waste')?.remove(); if (j > 0) goTo(j); else toast('ما لقيناش حاجة مختلفة دركا'); break; }
+    case 'waste-no': document.querySelector('.waste')?.remove(); break;
     case 'mydata': openMyData(); break;
     case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
     case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }

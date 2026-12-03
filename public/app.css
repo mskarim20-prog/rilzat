@@ -216,3 +216,6 @@ table.lab th,table.lab td{border-bottom:1px solid #2a2d33;padding:6px 4px;text-a
 .bar small{font-size:10px;color:#9aa;margin-top:4px}
 ol.rank{padding-inline-start:20px;margin:10px 0}
 textarea.search-in{resize:vertical;font-family:inherit}
+
+.waste{position:fixed;inset-inline:12px;bottom:90px;z-index:60;background:#1b1e23;border:1px solid #e0393e;border-radius:14px;padding:12px;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.waste p{margin:0 0 8px;font-size:14px}
