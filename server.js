@@ -535,7 +535,7 @@ const server = http.createServer(async (req, res) => {
       if (!canSettings) return send(res, 403, { error: 'auth' });
       if (!guard.limit(req, 'lab', 60, 60e3)) return send(res, 429, { error: 'rate' });
       const b = await readBody(req, 8000); if (!b) return send(res, 400, { error: 'bad' });
-      const r = b.kind === 'project' ? FIN.project(b) : b.kind === 'compare' ? FIN.compare(b) : { ok: false, error: 'kind' };
+      const r = b.kind === 'project' ? FIN.project(b) : b.kind === 'compare' ? FIN.compare(b) : b.kind === 'experiment' ? FIN.experiment(b) : { ok: false, error: 'kind' };
       return send(res, r.ok ? 200 : 400, r);
     }
     if (u.pathname === '/api/cost') { // لوحة التكلفة (F-22): السقف والصرف من العدّاد، والخدمات من config/services.json — قراءة برك

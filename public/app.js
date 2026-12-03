@@ -494,6 +494,7 @@ document.addEventListener('click', async (e) => {
     case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
     case 'lab': openLab(b.dataset.t || 'project'); break;
     case 'lab-run': labRun(); break;
+    case 'ex-run': exRun(); break;
     case 'lab-cmp': labCompare(); break;
     case 'lab-run-cmp': labRunCmp(); break;
     case 'so-add': soAdd(); break;
@@ -701,10 +702,16 @@ const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
 const DZD = (x) => (x == null ? '—' : Math.round(x).toLocaleString('fr-DZ') + ' دج');
 const LAB_F = [['capital', 'رأس المال الأولي (دج)'], ['fixed', 'تكاليف ثابتة شهريا (كراء، أجور…)'], ['price', 'سعر بيع الوحدة'], ['unitCost', 'تكلفة الوحدة (شراء/إنتاج)'], ['units', 'عدد الوحدات المتوقع شهريا']];
 async function openLab(t) {
-  const tabs = `<div class="nrow" role="tablist">${[['project', 'مشروع'], ['compare', 'مقارنة خيارات'], ['progress', 'تطوري']].map(([k, n]) => `<button class="pill ${t === k ? 'on save' : ''}" role="tab" aria-selected="${t === k}" data-act="lab" data-t="${k}">${n}</button>`).join('')}</div>`;
+  const tabs = `<div class="nrow" role="tablist">${[['project', 'مشروع'], ['compare', 'مقارنة خيارات'], ['experiment', 'تجربة'], ['progress', 'تطوري']].map(([k, n]) => `<button class="pill ${t === k ? 'on save' : ''}" role="tab" aria-selected="${t === k}" data-act="lab" data-t="${k}">${n}</button>`).join('')}</div>`;
   if (t === 'project') return openSheet('المختبر', `${tabs}${LAB_F.map(([k, n]) => `<label class="note" for="lab-${k}">${n}</label><input id="lab-${k}" class="search-in" inputmode="decimal" dir="ltr" maxlength="15">`).join('')}
     <button class="btn red" style="width:100%;margin-top:10px" data-act="lab-run">احسب</button><div id="lab-out" aria-live="polite"></div>
     <p class="note">حساب تقديري بأرقامك أنت، ما يتسجل والو. ماشي نصيحة مالية ولا وعد بربح، وما فيه حتى فائدة (ربا).</p>`, 'lab');
+  if (t === 'experiment') return openSheet('المختبر', `${tabs}<p class="note">قارن نتيجة تجربة بالتوقع: الهدف، واش حققت حتى دركا، الميزانية والمدة. ما يتسجل والو.</p>
+    <input id="ex-name" class="search-in" placeholder="التجربة (مثلا: إعلان فيسبوك لكاميرات WiFi)" maxlength="120" aria-label="اسم التجربة">
+    <input id="ex-metric" class="search-in" style="margin-top:8px" placeholder="المؤشر (مثلا: عدد الطلبات)" maxlength="80" aria-label="المؤشر">
+    ${EX_F.map(([k, n]) => `<label class="note" for="ex-${k}">${n}</label><input id="ex-${k}" class="search-in" inputmode="decimal" dir="ltr" maxlength="15">`).join('')}
+    <label class="note"><input type="checkbox" id="ex-lower"> الأقل أحسن (مثلا تكلفة الطلب)</label>
+    <button class="btn red" style="width:100%;margin-top:10px" data-act="ex-run">قارن</button><div id="ex-out" aria-live="polite"></div>`, 'lab');
   if (t === 'compare') return openSheet('المختبر', `${tabs}<p class="note">كل خيار في سطر (2 حتى 9). كل معيار في سطر بالشكل «المعيار: الوزن من 0 حتى 10». من بعد عمّر النقاط (0 حتى 10، الأعلى = أحسن؛ للمخاطرة: الأعلى = أقل مخاطرة).</p>
     <textarea id="cmp-o" class="search-in" rows="3" placeholder="مثلا:\nمحل كاميرات\nبيع أونلاين"></textarea>
     <textarea id="cmp-c" class="search-in" rows="3" style="margin-top:8px" placeholder="مثلا:\nالربح المتوقع: 8\nالمخاطرة: 6\nالوقت لي يطلب: 4"></textarea>
@@ -742,6 +749,17 @@ async function openCost() { // لوحة التكلفة (F-22)
     ${by.length ? `<p class="note">${by.map(([k, v]) => `${esc(k)}: ${(+v).toFixed(3)}$`).join(' · ')}</p>` : ''}
     <p class="note">${esc(d.note)}</p>
     <h3 class="sh">الخدمات</h3>${d.services.map((x) => `<div class="set"><div>${esc(x.name)}<small>${esc(x.note)}</small></div><span class="badge"${x.status === 'off' ? ' style="opacity:.6"' : ''}>${esc(x.plan)}</span></div>`).join('')}`, 'cost');
+}
+const EX_F = [['target', 'الهدف (قيمة المؤشر في آخر المدة)'], ['actual', 'المحقق حتى دركا'], ['budget', 'الميزانية (دج)'], ['spent', 'المصروف حتى دركا (دج)'], ['days', 'مدة التجربة (أيام)'], ['elapsed', 'الأيام لي فاتو'], ['stopBelowPct', 'شرط الإيقاف: % من المتوقع (افتراضي 50)']];
+const EX_V = { continue: ['✅ كمّل', 'النتيجة في الطريق أو فوق المتوقع'], watch: ['👀 راقب', 'تحت المتوقع شوية، ما وصلتش لشرط الإيقاف'], stop: ['⛔ وقّف', ''], success: ['🎯 نجحت', 'وصلت الهدف'], fail: ['✖ ما نجحتش', 'المدة كملت والهدف ما توصلش'] };
+async function exRun() {
+  const body = { kind: 'experiment', name: $('#ex-name').value, metric: $('#ex-metric').value, higherIsBetter: !$('#ex-lower').checked };
+  for (const [k] of EX_F) body[k] = ($('#ex-' + k).value || '').replace(/[\s,]/g, '');
+  if (body.stopBelowPct === '') delete body.stopBelowPct;
+  let r; try { r = await api('/api/lab', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { $('#ex-out').innerHTML = `<p class="warn">${e && e.status === 403 ? 'دخّل كلمة السر' : 'راجع الأرقام (أرقام موجبة، والأيام لي فاتو ما يفوتوش المدة)'}</p>`; return; }
+  const [v, why] = EX_V[r.verdict] || [r.verdict, ''];
+  $('#ex-out').innerHTML = `<div class="set"><div><b>${v}</b><small>${esc(r.reasons.length ? r.reasons.join(' · ') : why)}</small></div></div>
+    <table class="lab"><tbody><tr><td>المحقق من الهدف</td><td>${r.achievedPct == null ? '—' : r.achievedPct + '%'}</td></tr><tr><td>المتوقع عند هاذ الوقت</td><td>${r.expectedPct}%</td></tr><tr><td>الفرق</td><td dir="ltr">${r.gapPct == null ? '—' : (r.gapPct > 0 ? '+' : '') + r.gapPct + '%'}</td></tr><tr><td>الميزانية المصروفة</td><td>${r.budgetPct == null ? '—' : r.budgetPct + '%'}</td></tr><tr><td>الباقي</td><td dir="ltr">${DZD(r.remainingBudget)}</td></tr></tbody></table><p class="note">${esc(r.note)}</p>`;
 }
 async function labRun() {
   const body = { kind: 'project' }; for (const [k] of LAB_F) body[k] = ($('#lab-' + k).value || '').replace(/[\s,]/g, '');
