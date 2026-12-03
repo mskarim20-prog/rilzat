@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v15 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v16 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -470,6 +470,9 @@ document.addEventListener('click', async (e) => {
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
     case 'manage-domains': openManage(); break;
     case 'social': openSocial(); break;
+    case 'mydata': openMyData(); break;
+    case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
+    case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
     case 'lab': openLab(b.dataset.t || 'project'); break;
     case 'lab-run': labRun(); break;
     case 'lab-cmp': labCompare(); break;
@@ -713,6 +716,13 @@ async function labRunCmp() {
   let r; try { r = await api('/api/lab', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { $('#lab-out').innerHTML = '<p class="warn">راجع المدخلات (النقاط من 0 حتى 10)</p>'; return; }
   $('#lab-out').innerHTML = `<ol class="rank">${r.ranked.map((x) => `<li><b>${esc(x.name)}</b> — ${x.score}/100</li>`).join('')}</ol><p class="note">${r.robust ? 'النتيجة ثابتة: حتى إذا نحّينا أي معيار، الأول يبقى الأول.' : 'النتيجة حساسة: ' + r.flips.map((f) => `بلا «${esc(f.without)}» يولّي «${esc(f.winner)}» الأول`).join('، ')}. ${esc(r.note)}</p>`;
 }
+async function openMyData() {
+  let r; try { r = await api('/api/backups'); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو البيانات'); return; }
+  openSheet('بياناتي', `<p class="note">كل بياناتك تتخزن في التخزين الدائم تاعك برك (ماشي في المستودع). تقدر تنزّلها، ترجع لنسخة قديمة، ولا تحذفها نهائيا.</p>
+    <a class="btn red" style="display:block;text-align:center;width:100%" href="/api/export" download>⬇ نزّل نسخة من بياناتي (JSON)</a>
+    <h3 class="sh">النسخ الاحتياطية (${r.list.length}/10)</h3>${r.list.length ? r.list.map((x) => `<div class="set"><div>${esc(algiers(x.at))} (الجزائر)<small>${+x.votes || 0} تصويت · ${+x.signals || 0} إشارة</small></div><button class="pill" data-act="restore" data-k="${esc(x.key)}" aria-label="استرجع نسخة ${esc(algiers(x.at))}">استرجاع</button></div>`).join('') : '<p class="note">ما كاش نسخ. تتعمل وحدها كي تعيد ضبط الخوارزمية أو تسترجع.</p>'}
+    <button class="btn" style="width:100%;margin-top:14px;border-color:var(--red);color:var(--red)" data-act="forget">🗑 احذف ذاكرة التعلم نهائيا</button>`, 'mydata');
+}
 const SO_ST = { verified: '✓ متحقق منه، يظهر في الفيد', unverified: 'ما قدرناش نتحقق منو آليا، ما يظهرش', unavailable: 'الفيديو مش متاح (محذوف أو خاص)', mismatch: 'الرابط ما يطابقش صاحب الفيديو', error: 'فشل التحقق، عاود من بعد', pending: 'في الانتظار' };
 async function openSocial() {
   let r; try { r = await api('/api/social'); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('دخّل كلمة السر باش تدير الروابط.'); } else toast('ما قدرناش نجيبو الروابط'); return; }
@@ -776,7 +786,8 @@ async function openSmart() {
     <h3 class="sh">أوزان الترتيب${d.weights.rankingCustom ? ' <span class="badge">معدّلة</span>' : ''}</h3>${WT_KEYS.map(([k, n]) => { const v = d.weights.ranking[k] || 0; return `<div class="set"><div>${n}</div><div class="nrow" style="margin:0"><button class="pill" data-act="wt" data-k="${k}" data-v="-0.05" aria-label="نقص وزن ${n}">−</button><b style="min-width:40px;text-align:center">${Math.round(v * 100)}%</b><button class="pill" data-act="wt" data-k="${k}" data-v="0.05" aria-label="زيد وزن ${n}">+</button></div></div>`; }).join('')}${d.weights.rankingCustom ? '<button class="pill" data-act="wt-reset" style="margin-top:6px">رجّع الأوزان الافتراضية</button>' : ''}
     <h3 class="sh">أولويات المجالات</h3>${d.domains.map(([k, n]) => `<div class="set"><div>${esc(n)}</div><div class="nrow" style="margin:0"><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.max(-2, (prio[k] || 0) - 1)}" aria-label="نقص أولوية ${esc(n)}">−</button><b style="min-width:26px;text-align:center">${prio[k] > 0 ? '+' : ''}${prio[k] || 0}</b><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.min(2, (prio[k] || 0) + 1)}" aria-label="زيد أولوية ${esc(n)}">+</button></div></div>`).join('')}
     <h3 class="sh">كيفاش نختارو</h3><p class="note">الترتيب: ${WT_KEYS.map(([k, n]) => n + ' ' + Math.round((d.weights.ranking[k] || 0) * 100) + '%').join(' · ')}، ناقص عقوبات (سطحي، مكرر، مبالغة).<br>الخلطة: ${Math.round(d.weights.mix.matched * 100)}% مطابق · ${Math.round(d.weights.mix.related * 100)}% مرتبط · ${Math.round(d.weights.mix.discovery * 100)}% اكتشاف · ${Math.round(d.weights.mix.test * 100)}% تجربة.<br>النقاط: فكرة مشروع +30 · المزيد +25 · حفظ +20 · عجبني +15 · إعادة +8 · كمّلتو +5 · تفويت −3 · ماعجبنيش −20 · سطحي −25 · غير موثوق −40 · حظر = استبعاد.<br>الذاكرة: 24 ساعة، أسبوع، شهر، وطويلة المدى. المجالات الأساسية ما تتنساش بسبب اهتمام مؤقت.<br>التخزين: ${d.store === 'upstash' ? 'دائم (Upstash)' : 'محلي'} · ${d.totals.votes} تصويت · ${d.totals.signals} إشارة</p>
-    <button class="btn" style="width:100%;margin-top:8px;border-color:var(--red);color:var(--red)" data-act="reset">إعادة ضبط الخوارزمية</button>`;
+    <button class="btn" style="width:100%;margin-top:8px;border-color:var(--red);color:var(--red)" data-act="reset">إعادة ضبط الخوارزمية</button>
+    <button class="btn" style="width:100%;margin-top:8px" data-act="mydata">📦 بياناتي: تصدير، نسخ احتياطية، حذف</button>`;
 }
 function rowHTML(x, extra = '') {
   const yt = x.platform === 'youtube';
@@ -810,7 +821,7 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v15</p>`, 'settings');
+    <p class="note">ريلزات v16</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

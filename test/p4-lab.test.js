@@ -25,6 +25,10 @@ test('project: impossible margins, validation, no interest anywhere', () => {
   assert.strictEqual(r.scenarios.base.breakEvenUnits, null); assert.ok(r.warnings.some((w) => /تخسر/.test(w)));
   assert.deepStrictEqual(F.project({ capital: -1, fixed: 'x', price: 1, unitCost: 1, units: Infinity }).fields.sort(), ['capital', 'fixed', 'units']);
   assert.strictEqual(F.project(null).ok, false);
+  assert.deepStrictEqual(F.project({ capital: 1, fixed: 1, price: 0, unitCost: 1, units: 1 }).fields, ['price'], 'price must be > 0');
+  assert.deepStrictEqual(F.project({ capital: 1e13, fixed: 1, price: 1, unitCost: -5, units: 2e9 }).fields.sort(), ['capital', 'unitCost', 'units'], 'caps and negatives');
+  assert.strictEqual(F.compare({ criteria: [{ name: 'x', weight: -1 }], options: [{ name: 'a', scores: [1] }, { name: 'b', scores: [1] }] }).ok, false, 'negative weight');
+  assert.strictEqual(F.compare({ criteria: [{ name: 'x', weight: 1 }], options: [{ name: 'a', scores: [-1] }, { name: 'b', scores: [1] }] }).ok, false, 'negative score');
   assert.ok(F.project({ capital: '1000', fixed: '0', price: '10', unitCost: '5', units: '10' }).ok, 'numeric strings accepted');
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib/finance.js'), 'utf8');
   assert.ok(!/interest\s*rate|apr\b|فائدة\s*سنوية/i.test(src.replace(/\/\/.*$/gm, '')), 'no interest computation');

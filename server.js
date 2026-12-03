@@ -66,6 +66,7 @@ let cache = stateRead('cache.json', { videos: [], news: [], videosAt: null, news
 let feedback = { votes: [] };
 let signals = { items: [] };
 let prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
+let backups = { list: [] }; // فهرس النسخ الاحتياطية [{key, at, votes, signals}] (حتى 10)
 let usocial = SO.normalize({ items: [] }); // روابط المالك من TikTok/Instagram/Facebook (خاصة، مخزنة في store فقط)
 let udomains = D.normalize({ list: [] }); // [{code,name,keywords,status,channels,videos,paused,createdAt}]
 let stateReady = !store.remote; // بلا Redis نخدموا من الملفات؛ كي Redis موجود لازم load ينجح قبل أي كتابة
@@ -77,6 +78,7 @@ async function loadState() {
   prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...(await store.load('prefs', {})) };
   udomains = D.normalize(await store.load('domains', { list: [] }));
   usocial = SO.normalize(await store.load('social', { items: [] }));
+  { const b = await store.load('backups', { list: [] }); backups = { list: Array.isArray(b && b.list) ? b.list.filter((x) => x && /^backup:\d{10,16}$/.test(x.key)) : [] }; }
   stateReady = true;
   console.log(`[state] ${store.remote ? 'Upstash' : 'local'} prefix=${store.prefix} votes=${feedback.votes.length} signals=${signals.items.length} domains=${udomains.list.length}`);
 }
@@ -85,6 +87,7 @@ const saveSignals = () => store.save('signals', signals);
 const savePrefs = () => store.save('prefs', prefs);
 const saveDomains = () => store.save('domains', udomains);
 const saveSocial = () => store.save('social', usocial);
+const saveBackups = () => store.save('backups', backups);
 const allDomains = () => D.all(DOMAINS, udomains).map((x) => [x.code, x.name]); // بالترتيب وبالأسماء المعدّلة
 const activeDomains = () => D.all(DOMAINS, udomains).filter((x) => !x.archived && !x.paused).map((x) => [x.code, x.name]);
 const baseOf = (ch) => baseDomain[ch];
@@ -289,7 +292,7 @@ async function persist(res, saver) {
 // (وما نخلّيش المخزن البعيد نص نص). ما كاين لا لقطة قديمة تتراجع بعد تعديل ناجح لطلب آخر، ولا اكتشاف يتداخل.
 let txChain = Promise.resolve();
 const withLock = (fn) => { const p = txChain.then(fn, fn); txChain = p.catch(() => {}); return p; };
-const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] , social: [() => usocial, (v) => (usocial = v), () => saveSocial()] };
+const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] , social: [() => usocial, (v) => (usocial = v), () => saveSocial()] , backups: [() => backups, (v) => (backups = v), () => saveBackups()] };
 async function txLocked(res, names, fn) {
   const snap = Object.fromEntries(names.map((n) => [n, JSON.stringify(TX[n][0]())]));
   const rollback = () => names.forEach((n) => TX[n][1](JSON.parse(snap[n])));
@@ -306,6 +309,17 @@ async function txLocked(res, names, fn) {
   }
   if (r.after) { try { r.after(); } catch (e) { console.error('[tx] after', e.message); } }
   return send(res, r.http || 200, typeof r.body === 'function' ? r.body() : (r.body || { ok: true, persisted: true }));
+}
+// نسخة احتياطية لحالة التعلم (داخل القفل). ترجع المفتاح أو null إذا فشل الحفظ
+async function makeBackup() {
+  const ts = Date.now(); const key = 'backup:' + ts;
+  const ok = await store.save(key, { feedback, signals, prefs, at: new Date(ts).toISOString() });
+  return ok === false ? null : key;
+}
+function indexBackup(key) {
+  backups.list.push({ key, at: new Date(+key.slice(7)).toISOString(), votes: feedback.votes.length, signals: signals.items.length });
+  const gone = []; while (backups.list.length > 10) gone.push(backups.list.shift().key);
+  return () => { for (const k of gone) store.del(k).catch(() => {}); }; // نمسحو القدام غير بعد ما المعاملة تنجح
 }
 const tx = (res, names, fn) => withLock(() => txLocked(res, names, fn));
 const mutateDomains = (res, fn, after) => tx(res, ['domains'], () => { const r = fn(); return r && r.ok && after ? { ...r, after } : r; });
@@ -415,12 +429,43 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/reset' && req.method === 'POST') { // إعادة ضبط الخوارزمية (مع نسخة احتياطية)
       if (!canSettings) return send(res, 403, { error: 'vote key' });
       return withLock(async () => {
-        const ts = Date.now();
-        const bak = await store.save('backup:' + ts, { feedback, signals, prefs, at: new Date(ts).toISOString() });
-        if (bak === false) return send(res, 503, { ok: false, error: 'backup', persisted: false });
-        return txLocked(res, ['feedback', 'signals', 'prefs'], () => {
+        const key = await makeBackup(); if (!key) return send(res, 503, { ok: false, error: 'backup', persisted: false });
+        return txLocked(res, ['feedback', 'signals', 'prefs', 'backups'], () => {
+          const after = indexBackup(key);
           feedback = { votes: [] }; signals = { items: [] }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
-          return { ok: true, body: { ok: true, backup: 'backup:' + ts, persisted: true } };
+          return { ok: true, body: { ok: true, backup: key, persisted: true }, after };
+        });
+      });
+    }
+    // ---- بياناتي: تصدير، نسخ احتياطية، استرجاع، حذف (F-15 / F-23) — جلسة المالك فقط ----
+    if (u.pathname === '/api/backups') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, { list: backups.list.slice().reverse() });
+    if (u.pathname === '/api/export') {
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      const body = JSON.stringify({ app: 'rilzat', exportedAt: new Date().toISOString(), feedback, signals, prefs, domains: udomains, social: usocial, backups: backups.list }, null, 1);
+      return send(res, 200, body, 'application/json; charset=utf-8', { 'content-disposition': `attachment; filename="rilzat-export-${new Date().toISOString().slice(0, 10)}.json"` });
+    }
+    if (u.pathname === '/api/restore' && req.method === 'POST') {
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      const b = await readBody(req); if (!b || typeof b.key !== 'string' || !backups.list.some((x) => x.key === b.key)) return send(res, 404, { error: 'backup' });
+      return withLock(async () => {
+        let data; try { data = await store.load(b.key, null); } catch { return send(res, 503, { ok: false, error: 'store', persisted: false }); }
+        if (!data || !data.feedback || !Array.isArray(data.feedback.votes) || !data.signals || !Array.isArray(data.signals.items) || !data.prefs || typeof data.prefs !== 'object') return send(res, 422, { ok: false, error: 'backup-invalid' });
+        const cur = await makeBackup(); if (!cur) return send(res, 503, { ok: false, error: 'backup', persisted: false }); // الاسترجاع نفسو قابل للرجوع
+        return txLocked(res, ['feedback', 'signals', 'prefs', 'backups'], () => {
+          const after = indexBackup(cur);
+          feedback = { votes: data.feedback.votes }; signals = { items: data.signals.items }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...data.prefs };
+          return { ok: true, body: { ok: true, restored: b.key, backupOfCurrent: cur, votes: feedback.votes.length, persisted: true }, after };
+        });
+      });
+    }
+    if (u.pathname === '/api/forget' && req.method === 'POST') { // حذف فعلي لذاكرة التعلم (تصويتات، إشارات، تفضيلات، النسخ، السجل)
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      const b = await readBody(req); if (!b || b.confirm !== 'احذف') return send(res, 400, { error: 'confirm' });
+      return withLock(async () => {
+        const old = backups.list.map((x) => x.key);
+        return txLocked(res, ['feedback', 'signals', 'prefs', 'backups'], () => {
+          feedback = { votes: [] }; signals = { items: [] }; prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] }; backups = { list: [] };
+          return { ok: true, body: { ok: true, deleted: { backups: old.length }, persisted: true }, after: () => { for (const k of old) store.del(k).catch(() => {}); try { fs.writeFileSync(FEEDBACK_LOG, ''); } catch {} } };
         });
       });
     }
