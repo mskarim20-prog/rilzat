@@ -395,6 +395,10 @@ const server = http.createServer(async (req, res) => {
       let rec = null;
       return tx(res, blocking ? ['feedback', 'prefs'] : ['feedback'], () => {
         feedback.votes = feedback.votes.filter((v) => v.key !== b.key);
+        if (b.vote !== 'clear' && !it) { // العنصر خرج من الكاش: نسجلو التصويت بالحد الأدنى بدل ما يضيع بصمت (كان يرجع persisted:true وهو ما تسجلش)
+          rec = { key: b.key, vote: b.vote, ts: Date.now(), ...(b.vote === 'dislike' && REASONS.includes(b.reason) ? { reason: b.reason } : {}), kind: b.key.startsWith('news:') ? 'news' : 'video', partial: true };
+          feedback.votes.push(rec);
+        }
         if (b.vote !== 'clear' && it) {
           rec = { key: b.key, vote: b.vote, ts: Date.now(), ...(b.vote === 'dislike' && REASONS.includes(b.reason) ? { reason: b.reason } : {}), kind: it.kind, domain: it.domain, channel: it.channelId || it.account || it.source, channelName: it.channel || it.account || it.source, short: !!it.short, title: it.title, tokens: rank.tokens(it.title), depth: rank.features(it).depth };
           feedback.votes.push(rec);
