@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v21 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v22 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -172,7 +172,15 @@ async function loadFeeds() {
   const [v, n] = await Promise.all([api('/api/feed?tab=videos', {}, 25000), api('/api/feed?tab=news', {}, 25000)]);
   S.items.videos = Array.isArray(v) ? v : []; S.items.news = Array.isArray(n) ? n : [];
 }
-function filtered(tab = S.tab) { return S.items[tab].filter((i) => S.domain === 'all' || i.domain === S.domain); }
+// فلتر الموضوع (F-31): نضغط على موضوع (من «علاش هذا؟» ولا من خريطة المواضيع) يبقاو غير العناصر لي فيها هاذ الموضوع. للجلسة برك.
+const topicOk = (i) => !S.topic || (i.entities || []).some((e) => e.k === S.topic.k);
+function filtered(tab = S.tab) { return S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i)); }
+function setTopic(t) {
+  S.topic = t && t.k ? { k: String(t.k).slice(0, 40), label: String(t.label || t.k).slice(0, 60) } : null;
+  closeSheet(); updateBadges();
+  if (S.tab === 'videos') { watchEnd(); renderFeed(); } else { renderNews(); S._domainDirty = true; }
+  if (S.topic) toast(`غير «${S.topic.label}»: ${filtered().length} عنصر`);
+}
 
 function renderAll() {
   updateBadges();
@@ -183,7 +191,10 @@ function updateBadges() {
   $('#new-videos').classList.toggle('hidden', !nv); $('#new-news').classList.toggle('hidden', !nn);
   const b = $('#bell-n'); b.textContent = nv + nn > 99 ? '99+' : nv + nn; b.classList.toggle('hidden', !(nv + nn));
   const pill = $('#domain-pill');
-  if (S.domain !== 'all') { pill.innerHTML = `<span>${esc(DOM_AR[S.domain] || S.domain)}</span><button data-act="clear-domain" aria-label="نحّي الفلتر">✕</button>`; pill.classList.remove('hidden'); } else pill.classList.add('hidden');
+  const parts = [];
+  if (S.domain !== 'all') parts.push(`<span>${esc(DOM_AR[S.domain] || S.domain)}</span><button data-act="clear-domain" aria-label="نحّي الفلتر">✕</button>`);
+  if (S.topic) parts.push(`<span>موضوع: ${esc(S.topic.label)}</span><button data-act="clear-topic" aria-label="نحّي فلتر الموضوع">✕</button>`);
+  if (parts.length) { pill.innerHTML = parts.join(' '); pill.classList.remove('hidden'); } else pill.classList.add('hidden');
 }
 
 // ---------- الهاشتاغات ----------
@@ -240,7 +251,7 @@ function slideHTML(it, i) {
 function renderFeed(keepIdx = false) {
   const feed = $('#feed'), box = $('#slides'); S.list = filtered('videos');
   S.players.forEach((P) => P.wrap.classList.add('hide'));
-  if (!S.list.length) { box.innerHTML = `<section class="slide"><div class="empty">ما كاين حتى فيديو هنا دركا.<br>بدّل المجال ولا عاود من بعد.</div></section>`; pauseActive(); S.idx = -1; return; }
+  if (!S.list.length) { box.innerHTML = `<section class="slide"><div class="empty">${S.topic ? `ما كاين حتى فيديو على «${esc(S.topic.label)}» دركا.<br><button class="pill" data-act="clear-topic">بيّن كلش</button>` : 'ما كاين حتى فيديو هنا دركا.<br>بدّل المجال ولا عاود من بعد.'}</div></section>`; pauseActive(); S.idx = -1; return; }
   box.innerHTML = S.list.map(slideHTML).join('');
   setVH();
   const target = keepIdx ? Math.min(S.idx, S.list.length - 1) : 0;
@@ -256,7 +267,7 @@ async function refreshUpcoming() {
     S.items.videos = S.items.videos.map((x) => byKey.get(x.key) ? { ...byKey.get(x.key), myVote: byKey.get(x.key).myVote } : x);
     if (S.tab !== 'videos' || S.idx < 0) return;
     const head = S.list.slice(0, S.idx + 1); const seen = new Set(head.map((x) => x.key));
-    const tail = fresh.filter((x) => !seen.has(x.key) && (S.domain === 'all' || x.domain === S.domain));
+    const tail = fresh.filter((x) => !seen.has(x.key) && (S.domain === 'all' || x.domain === S.domain) && topicOk(x));
     // نزيدو الفيديوهات لي ماهيش في الترتيب الجديد (مخبية) لا
     S.list = head.concat(tail);
     const box = $('#slides');
@@ -544,6 +555,8 @@ document.addEventListener('click', async (e) => {
     case 'why': if (it) openWhy(it); break;
     case 'unmute': enableSound(); break;
     case 'clear-domain': setDomain('all'); break;
+    case 'topic': setTopic({ k: b.dataset.k, label: b.dataset.l }); break;
+    case 'clear-topic': setTopic(null); break;
     case 'domain': setDomain(b.dataset.d); closeSheet(); break;
     case 'jump': closeSheet(); jumpTo(b.dataset.k); break;
     case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); savedRemote({ op: 'remove', key: b.dataset.k }); syncSaved(b.dataset.k); openSaved(); break;
@@ -626,7 +639,7 @@ function relatedOf(it, max = 3) {
 function relatedHTML(it) {
   const ents = it.entities || []; if (!ents.length) return '';
   const rel = relatedOf(it);
-  return `<p class="note">المواضيع: ${ents.map((e) => `<span class="vchip">${esc(e.label)}</span>`).join(' ')}</p>${rel.length ? `<div class="set"><div>مرتبط بهذا في الفيد<small>${rel.map((r) => `<button class="pill" data-act="jump" data-k="${esc(r.x.key)}" aria-label="روح لـ ${esc(r.x.title || '')}">${esc((r.x.title || '').slice(0, 60))}</button> <span class="note">(${r.sh.map((e) => esc(e.label)).join('، ')})</span>`).join('<br>')}</small></div></div>` : ''}`;
+  return `<p class="note">المواضيع (اضغط باش تشوف غير هاذ الموضوع): ${ents.map((e) => `<button class="vchip" data-act="topic" data-k="${esc(e.k)}" data-l="${esc(e.label)}" aria-label="بيّن غير ${esc(e.label)}">${esc(e.label)}</button>`).join(' ')}</p>${rel.length ? `<div class="set"><div>مرتبط بهذا في الفيد<small>${rel.map((r) => `<button class="pill" data-act="jump" data-k="${esc(r.x.key)}" aria-label="روح لـ ${esc(r.x.title || '')}">${esc((r.x.title || '').slice(0, 60))}</button> <span class="note">(${r.sh.map((e) => esc(e.label)).join('، ')})</span>`).join('<br>')}</small></div></div>` : ''}`;
 }
 function openWhy(it) {
   const st = it.stats || {};
@@ -800,7 +813,7 @@ async function openReport() { // التقرير الأسبوعي (F-11): أرق�
       <tr><td>أيام نشطة</td><td>${+w.activeDays}/7</td><td>${+p.activeDays}/7</td><td></td></tr></tbody></table>
     <p class="note">${Object.entries(SIG).map(([k, n]) => `${n} ${+w.signals[k] || 0}`).join(' · ')}${w.completionRate != null ? ` · نسبة الإكمال ${Math.round(w.completionRate * 100)}%` : ''}</p>
     ${d.quality ? `<h3 class="sh">جودة لي تتفرج فيه (قيمة المحتوى /100)</h3><p class="note">لي عجبوك/حفظتهم: ${d.quality.liked ? `${+d.quality.liked.avg} (${+d.quality.liked.n})` : '—'} · لي رفضتهم: ${d.quality.disliked ? `${+d.quality.disliked.avg} (${+d.quality.disliked.n})` : '—'} · وقت المشاهدة على محتوى عالي القيمة: ${d.quality.highValueWatchPct == null ? '—' : +d.quality.highValueWatchPct + '%'}</p>` : ''}
-    ${d.topics && d.topics.list.length ? `<h3 class="sh">خريطة المواضيع (آخر ${+d.topics.days} يوم)</h3><table class="lab"><tr><th>الموضوع</th><th>تفاعلت</th><th>رفضت</th><th>في الفيد درك</th></tr>${d.topics.list.slice(0, 12).map((t) => `<tr><td>${esc(t.label)}</td><td>${+t.engaged}</td><td>${+t.rejected}</td><td>${+t.available}</td></tr>`).join('')}</table>${d.topics.untouched.length ? `<p class="note">مواضيع كاين منها في الفيد وما تفاعلتش معاها هاذ الشهر: ${d.topics.untouched.map(esc).join('، ')}</p>` : ''}<p class="note">«تفاعلت» = عجبني، حفظ، فكرة، قابل للتطبيق، ولا كملتو. الموضوع محسوب من كلمات العنوان والوصف برك.</p>` : ''}
+    ${d.topics && d.topics.list.length ? `<h3 class="sh">خريطة المواضيع (آخر ${+d.topics.days} يوم)</h3><table class="lab"><tr><th>الموضوع</th><th>تفاعلت</th><th>رفضت</th><th>في الفيد درك</th></tr>${d.topics.list.slice(0, 12).map((t) => `<tr><td>${t.available > 0 ? `<button class="vchip" data-act="topic" data-k="${esc(t.k)}" data-l="${esc(t.label)}" aria-label="بيّن غير ${esc(t.label)}">${esc(t.label)}</button>` : esc(t.label)}</td><td>${+t.engaged}</td><td>${+t.rejected}</td><td>${+t.available}</td></tr>`).join('')}</table>${d.topics.untouched.length ? `<p class="note">مواضيع كاين منها في الفيد وما تفاعلتش معاها هاذ الشهر: ${d.topics.untouched.map(esc).join('، ')}</p>` : ''}<p class="note">«تفاعلت» = عجبني، حفظ، فكرة، قابل للتطبيق، ولا كملتو. الموضوع محسوب من كلمات العنوان والوصف برك.</p>` : ''}
     <h3 class="sh">وين جات الفايدة</h3><p class="note">${d.topDomains.length ? d.topDomains.map((x) => `${esc(x.name)}: ${+x.useful} مفيد، ${+x.like} 👍، ${+x.dislike} 👎`).join('<br>') : '—'}</p>
     <h3 class="sh">أكثر حسابات فادوك</h3><p class="note">${d.topChannels.length ? d.topChannels.map((x) => `${esc(x.name)} (${+x.useful})`).join(' · ') : '—'}</p>
     <h3 class="sh">اقتراحات (حسب القيمة ثم التكلفة)</h3>${d.suggestions.map((x) => `<div class="set"><div dir="auto">${esc(x.text)}<small>${'★'.repeat(x.value)} · ${x.needsApproval ? 'يحتاج موافقتك' : x.cost === 0 ? '0$' : ''}</small></div></div>`).join('')}
@@ -953,7 +966,8 @@ function openSettings() {
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v21</p>`, 'settings');
+    ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
+    <p class="note">ريلزات v22</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

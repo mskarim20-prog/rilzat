@@ -221,3 +221,4 @@ textarea.search-in{resize:vertical;font-family:inherit}
 .waste p{margin:0 0 8px;font-size:14px}
 .vchip{display:inline-block;margin-inline-start:6px;padding:3px 8px;border-radius:999px;font-size:12px;background:rgba(255,255,255,.12);color:#fff}
 .vchip.v-high{background:rgba(46,160,67,.35)}.vchip.v-low{background:rgba(224,57,62,.3)}
+button.vchip{border:0;font:inherit;font-size:12px;cursor:pointer;min-height:28px}
