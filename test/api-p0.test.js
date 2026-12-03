@@ -6,6 +6,7 @@ const PORT = 8811; const BASE = 'http://127.0.0.1:' + PORT;
 const PW = 'p0-test-pass'; const KEY = 'p0-vote-key'; const SECRET = 's'.repeat(40);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rilzat-p0-'));
 let child;
+const noUpstash = () => { const e = { ...process.env }; delete e.UPSTASH_REDIS_REST_URL; delete e.UPSTASH_REDIS_REST_TOKEN; return e; }; // التستات ما تكتبش في Upstash الحقيقي
 const json = async (p, opts = {}) => {
   const r = await fetch(BASE + p, opts);
   const body = await r.json().catch(() => null);
@@ -14,7 +15,7 @@ const json = async (p, opts = {}) => {
 test('P0 API auth, persist flags, validation (spawned server)', async (t) => {
   child = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, PORT: String(PORT), STATE_DIR: dir, APP_PASSWORD: PW, SESSION_SECRET: SECRET, VOTE_KEY: KEY, STORE_PREFIX: 'p0:', TRUST_PROXY_HOPS: '1' },
+    env: { ...noUpstash(), PORT: String(PORT), STATE_DIR: dir, APP_PASSWORD: PW, SESSION_SECRET: SECRET, VOTE_KEY: KEY, STORE_PREFIX: 'p0:', TRUST_PROXY_HOPS: '1' },
     stdio: 'pipe',
   });
   const logs = []; child.stderr.on('data', (d) => logs.push(String(d))); child.stdout.on('data', (d) => logs.push(String(d)));

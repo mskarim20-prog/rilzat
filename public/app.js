@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v10 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v12 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -466,6 +466,16 @@ document.addEventListener('click', async (e) => {
     case 'incl': { const r = await postKey('/api/prefs', { includeTopic: b.dataset.t }); if (r) { openSmart(); S._dirty = true; } break; }
     case 'reset': { if (!confirm('متأكد؟ نرجعو الخوارزمية من الصفر (نحفظو نسخة احتياطية).')) break; const r = await postKey('/api/reset', {}); if (r) { toast('ترجعت الخوارزمية من الصفر'); closeSheet(); await loadFeeds(); renderAll(); } break; }
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
+    case 'manage-domains': openManage(); break;
+    case 'reload-domains-sheet': openDomains(); break;
+    case 'dm-up': case 'dm-down': dmMove(b.dataset.d, act === 'dm-up' ? -1 : 1); break;
+    case 'dm-edit': S.manEdit = b.dataset.d; renderManage(); { const i = $('#dm-name'); if (i) i.focus(); } break;
+    case 'dm-cancel': S.manEdit = null; renderManage(); break;
+    case 'dm-save': dmSave(b.dataset.d, false); break;
+    case 'dm-reset-name': dmSave(b.dataset.d, true); break;
+    case 'dm-archive': case 'dm-restore': dmArchive(b.dataset.d, act === 'dm-archive'); break;
+    case 'dm-sources': openSources(b.dataset.d); break;
+    case 'src-act': srcAct(b.dataset.d, b.dataset.c, b.dataset.a, b.dataset.n); break;
     case 'dom-act': { const r = await postKey('/api/domains', { action: b.dataset.a, code: b.dataset.d }); if (r) { toast(b.dataset.a === 'refresh' ? 'نعاودو ندوّرو…' : 'تم'); if (b.dataset.a !== 'refresh') { S.meta = await api('/api/meta'); S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n)); await loadFeeds(); renderAll(); } openDomains(); } break; }
     case 'tr': if (it) setCap(it, capMode(it) === 'ar' ? 'off' : 'ar'); break;
     case 'cc': if (it) setCap(it, capMode(it) === 'off' ? 'orig' : 'off'); break;
@@ -531,7 +541,7 @@ function openSheet(title, html, name = '') {
   S.sheet = name; $('#sheet-title').textContent = title; $('#sheet-body').innerHTML = html; $('#sheet-body').scrollTop = 0;
   $('#scrim').classList.remove('hidden'); $('#sheet').classList.add('open'); $('#sheet').setAttribute('aria-hidden', 'false');
 }
-function closeSheet() { if (S._dirty) { S._dirty = false; setTimeout(refreshUpcoming, 50); } clearInterval(S.timers.dom); S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); }
+function closeSheet() { if (S._dirty) { S._dirty = false; setTimeout(refreshUpcoming, 50); } if (S._domDirty) { S._domDirty = false; setTimeout(async () => { try { await loadFeeds(); renderAll(); } catch {} }, 50); } clearInterval(S.timers.dom); S.sheet = null; clearInterval(S.timers.cmt); $('#scrim').classList.add('hidden'); $('#sheet').classList.remove('open'); $('#sheet').setAttribute('aria-hidden', 'true'); }
 $('#scrim').addEventListener('click', closeSheet); $('#sheet-close').addEventListener('click', closeSheet);
 (() => { let y0 = null; const sh = $('#sheet'); sh.addEventListener('touchstart', (e) => { if ($('#sheet-body').scrollTop <= 0) y0 = e.touches[0].clientY; }, { passive: true }); sh.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 80) closeSheet(); y0 = null; }, { passive: true }); })();
 
@@ -574,6 +584,7 @@ async function openDomains() {
   let custom = []; try { custom = (await api('/api/domains')).custom || []; } catch {}
   const ST = { searching: '⏳ قاعد يدوّر على مصادر…', loading: '⏳ لقينا مصادر، قاعد نجيب الفيديوهات…', done: '✓ جاهز', empty: 'ما لقيناش مصادر كافية', failed: '⚠ فشل البحث' };
   const html = `<div class="dgrid">${opts.map(([k, n, x]) => `<button class="dbtn ${k === S.domain ? 'on' : ''}" data-act="domain" data-d="${k}">${esc(n)} <small>${x}</small></button>`).join('')}</div>
+    <button class="btn" style="width:100%;margin-top:12px" data-act="manage-domains">⚙ إدارة المجالات والمصادر</button>
     ${S.tab === 'videos' ? `<h3 style="font-size:15px;margin:18px 0 8px">+ إضافة مجال</h3>
     <input id="nd-name" class="search-in" placeholder="مثلا: صناعة مواد التغليف" maxlength="80">
     <input id="nd-kw" class="search-in" style="margin-top:8px" placeholder="كلمات إضافية بالإنجليزية (اختياري، فاصلة بيناتهم)">
@@ -587,6 +598,83 @@ async function openDomains() {
     if (S.sheet !== 'domains') return clearInterval(S.timers.dom);
     try { const cs = (await api('/api/domains')).custom || []; if (!cs.some((d) => (d.status === 'searching' || d.status === 'loading'))) { clearInterval(S.timers.dom); S.meta = await api('/api/meta'); S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n)); await loadFeeds(); toast('المجال واجد ✓'); renderAll(); openDomains(); } } catch {}
   }, 4000);
+}
+// ---------- إدارة المجالات والمصادر (Issue #2 / P1، خلف الدخول) ----------
+async function mgmt(path, body) {
+  try { return await api(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) {
+    const st = e && e.status;
+    if (st === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); }
+    else if (st === 503) toast('التخزين طايح، ما تحفظش. عاود بعد شوية');
+    else if (st === 409) toast('ما ينفعش دركا');
+    else toast('ما تسجلش، راجع المدخلات');
+    return null;
+  }
+}
+async function reloadMeta() {
+  S.meta = await api('/api/meta'); S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
+  if (S.domain !== 'all' && !S.meta.domains.some(([k]) => k === S.domain)) S.domain = 'all';
+  S._domDirty = true;
+}
+async function openManage() {
+  if (!S.meta.authed) { openSheet('إدارة المجالات', '<p class="note">إدارة المجالات والمصادر تحتاج دخول بكلمة السر.</p><button class="btn red" data-act="login">دخول</button>', 'dmanage'); return; }
+  try { const r = await api('/api/domains'); S.man = r.managed || []; S.manKw = Object.fromEntries((r.custom || []).map((d) => [d.code, d.keywords || []])); }
+  catch { toast('ما قدرناش نجيبو المجالات'); return; }
+  S.manEdit = null; renderManage(true);
+}
+function renderManage(fresh) {
+  const keep = fresh ? 0 : $('#sheet-body').scrollTop;
+  const rows = S.man.map((d, i) => {
+    const n = esc(d.name); const c = esc(d.code);
+    if (S.manEdit === d.code) return `<div class="mrow edit"><label class="note" for="dm-name">الاسم</label><input id="dm-name" class="search-in" maxlength="80" value="${n}">
+      ${d.core ? '' : `<label class="note" for="dm-kw">كلمات إضافية بالإنجليزية (فاصلة بيناتهم)</label><input id="dm-kw" class="search-in" value="${esc((S.manKw[d.code] || []).join(', '))}">`}
+      <div class="nrow"><button class="btn red" data-act="dm-save" data-d="${c}">حفظ</button><button class="btn" data-act="dm-cancel">إلغاء</button>${d.core ? `<button class="pill" data-act="dm-reset-name" data-d="${c}">رجّع الاسم الأصلي</button>` : ''}</div></div>`;
+    const badges = `${d.core ? '<span class="badge">أساسي</span>' : ''}${d.paused ? '<span class="badge">موقوف</span>' : ''}${d.archived ? '<span class="badge warn">مؤرشف</span>' : ''}`;
+    const sub = `${d.sources} مصدر${d.muted ? ' · ' + d.muted + ' مكتوم' : ''}${d.removed ? ' · ' + d.removed + ' محذوف' : ''}`;
+    return `<div class="mrow ${d.archived ? 'arch' : ''}"><div class="mname"><b>${n}</b> ${badges}<div class="note">${sub}</div></div>
+      <div class="nrow">
+        <button class="pill ib" data-act="dm-up" data-d="${c}" aria-label="طلّع ${n} لفوق" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button class="pill ib" data-act="dm-down" data-d="${c}" aria-label="نزّل ${n} لتحت" ${i === S.man.length - 1 ? 'disabled' : ''}>▼</button>
+        <button class="pill" data-act="dm-edit" data-d="${c}" aria-label="عدّل ${n}">تعديل</button>
+        <button class="pill" data-act="dm-sources" data-d="${c}" aria-label="مصادر ${n}">المصادر</button>
+        <button class="pill" data-act="${d.archived ? 'dm-restore' : 'dm-archive'}" data-d="${c}" aria-label="${d.archived ? 'رجّع' : 'أرشف'} ${n}">${d.archived ? 'استرجاع' : 'أرشفة'}</button>
+      </div></div>`;
+  }).join('');
+  openSheet('إدارة المجالات', `<p class="note">رتّب المجالات، بدّل أسماءها، أرشفها (تتخبى من الصفحات وترجع كي تسترجعها)، وتحكّم في مصادر كل مجال. المجالات الأساسية ما تتحذفش، تتأرشف برك.</p>${rows}
+    <button class="btn" style="width:100%;margin-top:12px" data-act="reload-domains-sheet">رجوع للمجالات</button>`, 'dmanage');
+  $('#sheet-body').scrollTop = keep;
+}
+async function dmAfter(msg) { await reloadMeta(); try { const r = await api('/api/domains'); S.man = r.managed || []; S.manKw = Object.fromEntries((r.custom || []).map((d) => [d.code, d.keywords || []])); } catch {} if (msg) toast(msg); renderManage(); }
+async function dmMove(code, dir) {
+  const codes = S.man.map((d) => d.code); const i = codes.indexOf(code); const j = i + dir; if (i < 0 || j < 0 || j >= codes.length) return;
+  [codes[i], codes[j]] = [codes[j], codes[i]];
+  if (await mgmt('/api/domains', { action: 'reorder', order: codes })) await dmAfter('تبدّل الترتيب');
+}
+async function dmSave(code, reset) {
+  const body = { action: 'edit', code };
+  if (reset) body.name = null;
+  else {
+    const name = (($('#dm-name') || {}).value || '').trim(); if (name.length < 2) { toast('اكتب اسم (حرفين على الأقل)'); return; }
+    body.name = name; const kw = $('#dm-kw'); if (kw) body.keywords = kw.value.split(/[,،]/).map((x) => x.trim()).filter(Boolean);
+  }
+  if (await mgmt('/api/domains', body)) { S.manEdit = null; await dmAfter('تسجل'); }
+}
+async function dmArchive(code, on) { if (await mgmt('/api/domains', { action: on ? 'archive' : 'restore', code })) await dmAfter(on ? 'تأرشف المجال، تقدر ترجعو' : 'رجع المجال'); }
+const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
+async function openSources(code) {
+  let r; try { r = await api('/api/sources?domain=' + encodeURIComponent(code)); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('الدخول انتهى، دخّل كلمة السر.'); } else toast('ما قدرناش نجيبو المصادر'); return; }
+  const rows = r.sources.map((x) => {
+    const n = esc(x.name); const c = esc(x.channelId); const d = esc(code); const nm = esc(x.name);
+    const btn = (a, t, label) => `<button class="pill" data-act="src-act" data-d="${d}" data-c="${c}" data-a="${a}" data-n="${nm}" aria-label="${label} ${n}">${t}</button>`;
+    return `<div class="mrow ${x.status !== 'active' ? 'arch' : ''}"><div class="mname"><b dir="auto">${n}</b> ${x.status !== 'active' ? `<span class="badge warn">${SRC_ST[x.status]}</span>` : ''}<div class="note">${x.origin === 'catalog' ? 'من الكتالوج' : 'مصدر مكتشف'}</div></div>
+      <div class="nrow">${x.status === 'removed' ? btn('restore', 'استرجاع', 'استرجع') : `${btn(x.status === 'muted' ? 'unmute' : 'mute', x.status === 'muted' ? 'ألغِ الكتم' : 'اكتم', x.status === 'muted' ? 'ألغِ كتم' : 'اكتم')}${btn('remove', 'حذف', 'احذف')}`}</div></div>`;
+  }).join('');
+  openSheet('مصادر: ' + r.name, `<p class="note">الكتم يخبّي فيديوهات المصدر من الصفحات وتقدر ترجعها. الحذف يوقّف المصدر نهائيا لهذا المجال (تقدر تسترجعو من هنا).</p>${rows || '<p class="note">ما كاش مصادر يوتيوب مسجلة لهذا المجال (الأخبار تجي من مواقع، ماشي من قنوات).</p>'}
+    <button class="btn" style="width:100%;margin-top:12px" data-act="manage-domains">رجوع للإدارة</button>`, 'dsources');
+}
+async function srcAct(code, ch, a, name) {
+  if (a === 'remove' && !confirm('نحذفو المصدر "' + name + '" من هذا المجال؟ تقدر تسترجعو من بعد.')) return;
+  if (await mgmt('/api/sources', { action: a, code, channelId: ch })) { S._domDirty = true; toast(a === 'mute' ? 'تكتم المصدر' : a === 'unmute' ? 'رجع المصدر' : a === 'remove' ? 'تحذف المصدر' : 'تسترجع المصدر'); await openSources(code); }
 }
 async function openSmart() {
   openSheet('ذكاء التوصيات', '<p class="note">نحسبو…</p>', 'smart');
@@ -638,7 +726,7 @@ function openSettings() {
     <div class="set"><div>حدّث المحتوى<small>فيديوهات: ${esc(S.meta && S.meta.videosAt ? algiers(S.meta.videosAt) + ' (الجزائر)' : '—')} · أخبار: ${esc(S.meta && S.meta.newsAt ? algiers(S.meta.newsAt) + ' (الجزائر)' : '—')}</small></div><button class="btn" data-act="reload">حدّث</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
-    <p class="note">ريلزات v10</p>`, 'settings');
+    <p class="note">ريلزات v12</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
