@@ -15,6 +15,8 @@ const D = require('./lib/domains');
 const budget = require('./lib/budget');
 const BK = require('./lib/backup');
 const REP = require('./lib/report');
+const PJ = require('./lib/projects');
+const PROJ = PJ.adapterFrom(process.env); // مطفي افتراضيا؛ التخزين قرار المالك (#6)
 const SO = require('./lib/social');
 const FIN = require('./lib/finance');
 
@@ -358,7 +360,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/meta') {
       const publicDomains = DOMAINS.slice(); // العموم: القائمة الأصلية دايما (إعدادات المالك ما تأثرش)
       const domains = canSettings ? activeDomains() : publicDomains;
-      return send(res, 200, { domains, store: store.remote ? 'upstash' : 'local', videosAt: cache.videosAt, newsAt: cache.newsAt, liveComments: !!YT_KEY, votesNeedKey: auth.needed(), login: auth.loginEnabled(), authed: me === 'session', via: me || null, counts: { videos: cache.videos.length + (social.items || []).length, news: cache.news.length, videoErrors: (cache.videoErrors || []).length, newsErrors: (cache.newsErrors || []).length, blockedChannels: Object.keys(cache.blockedChannels || {}).length } });
+      return send(res, 200, { domains, store: store.remote ? 'upstash' : 'local', videosAt: cache.videosAt, newsAt: cache.newsAt, liveComments: !!YT_KEY, features: { projects: !!PROJ.enabled }, votesNeedKey: auth.needed(), login: auth.loginEnabled(), authed: me === 'session', via: me || null, counts: { videos: cache.videos.length + (social.items || []).length, news: cache.news.length, videoErrors: (cache.videoErrors || []).length, newsErrors: (cache.newsErrors || []).length, blockedChannels: Object.keys(cache.blockedChannels || {}).length } });
     }
     if (u.pathname === '/api/feed') { const personal = canVote; const out = feed(u.searchParams.get('tab') || 'videos', u.searchParams.get('domain'), personal, canSettings); return send(res, 200, personal ? out : out.map((x) => ({ ...x, myVote: null }))); }
     if (u.pathname === '/api/stats') {
@@ -542,6 +544,19 @@ const server = http.createServer(async (req, res) => {
       if (!canSettings) return send(res, 403, { error: 'auth' });
       let svc = []; try { svc = JSON.parse(fs.readFileSync(path.join(__dirname, 'config', 'services.json'), 'utf8')).services || []; } catch {}
       return send(res, 200, { budget: await budget.status(), services: svc, note: 'السقف 0$ = ما يتصرف حتى دورو: أي نداء مدفوع يترفض قبل ما يتبعث. تبديل السقف قرار المالك برك (config/budget.json).' });
+    }
+    if (u.pathname === '/api/projects') { // ملفات المشاريع والأهداف (F-25/F-21): مطفية حتى يقرر المالك التخزين
+      if (!PROJ.enabled) return send(res, 404, { error: 'disabled', reason: PROJ.reason });
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      const A = PROJ.adapter;
+      if (req.method !== 'POST') return send(res, 200, { ...PJ.view(await A.load()), persistent: A.persistent, store: A.kind });
+      if (!guard.limit(req, 'projects', 60, 60e3)) return send(res, 429, { error: 'rate' });
+      const b = await readBody(req, 4000); if (!b) return send(res, 400, { error: 'bad' });
+      return withLock(async () => {
+        const r = PJ.apply(await A.load(), b); if (!r.ok) return send(res, r.error === 'full' ? 409 : 400, { ok: false, error: r.error });
+        if ((await A.save(r.data)) === false) return send(res, 503, { ok: false, persisted: false });
+        return send(res, 200, { ok: true, ...PJ.view(r.data), persistent: A.persistent, store: A.kind });
+      });
     }
     if (u.pathname === '/api/report') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, REP.weekly(feedback.votes, signals.items, { prefs, social: usocial, backups, domainNames: Object.fromEntries(allDomains()) }, Date.now()));
     if (u.pathname === '/api/progress') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, FIN.progress(feedback.votes, signals.items, Date.now()));
