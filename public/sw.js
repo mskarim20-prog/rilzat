@@ -1,9 +1,9 @@
 // ريلزات — service worker (بدّل الرقم كي تبدل الواجهة)
 // التثبيت يجيب الملفات من السيرفر مباشرة (cache:'reload') باش ما يدخلش index.html قديم من كاش المتصفح (max-age=300) ويبقى التطبيق عالق في نسخة قديمة
-const V = 'rilzat-v29';
-const SHELL = ['/', '/index.html', '/app.css?v=29', '/app.js?v=29', '/waste.js?v=29', '/manifest.json', '/icons/icon-192.png'];
+const V = 'rilzat-v32';
+const SHELL = ['/', '/index.html', '/app.css?v=32', '/app.js?v=32', '/waste.js?v=32', '/manifest.json', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== 'rilzat-fonts').map((k) => caches.delete(k))))); self.clients.claim(); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('rilzat-') && k !== V && k !== 'rilzat-fonts').map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', (e) => {
   const req = e.request; if (req.method !== 'GET') return;
   const u = new URL(req.url);
@@ -12,9 +12,11 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (u.origin !== location.origin) return;
-  if (u.pathname.startsWith('/api/') || u.pathname === '/healthz') { // الشبكة أولا، والكاش كي ما كانش نت
+  // API responses may contain owner data. Never persist them in CacheStorage or reuse them for another session.
+  // The app has an explicit feed snapshot path; API offline failures are always 503, not stale success.
+  if (u.pathname.startsWith('/api/') || u.pathname === '/healthz') {
     if (u.pathname === '/healthz') return;
-    e.respondWith(fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(V).then((ca) => ca.put(req, c)); } return r; }).catch(() => caches.match(req).then((m) => m || new Response('{"ok":false,"error":"offline"}', { status: 503, headers: { 'content-type': 'application/json' } }))));
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response('{"ok":false,"error":"offline"}', { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })));
     return;
   }
   if (req.mode === 'navigate') { // الصفحة: من الكاش فورا (باش تبان شاشة البداية حتى كي السيرفر راقد)

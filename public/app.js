@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v29 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v32 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -55,7 +55,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v29';
+const APP_V = 'v32';
 // سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
 function why(e) {
   if (!e) return 'سبب غير معروف';
@@ -178,14 +178,15 @@ function markComplete() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseActive(); } });
 
 // صورة بديلة كي تفشل المصغّرة (بلا onerror inline باش يقبلها CSP)
-document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset.fall && t.src !== t.dataset.fall) t.src = t.dataset.fall; }, true);
+document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('src') && t.dataset.fall && t.src !== t.dataset.fall) { t.dataset.src = t.dataset.fall; t.src = t.dataset.fall; } }, true);
 
 // ---------- البداية: نفيقو السرفر ----------
 async function boot() {
   const t0 = Date.now(); const msg = $('#splash-msg'), tm = $('#splash-time'), rb = $('#splash-retry');
   rb.classList.add('hidden'); rb.textContent = 'عاود'; S._repair = false; msg.textContent = 'نحضّرو الفيد…';
   const tick = setInterval(() => { if (S._repair) return; const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { msg.textContent = 'السيرفر قاعد يفيق، ديه 30 حتى 60 ثانية…'; tm.textContent = `${s} ثانية`; } }, 1000);
-  ytApi();
+  // Start YouTube early without blocking the feed; a failed API load is retried on activation.
+  ytApi().catch(() => {});
   const snap = loadSnap(); // آخر فيد ناجح محفوظ في الجهاز: كي السيرفر راقد (Render المجاني) نبانو الفيد القديم فورا ونجددو كي يفيق
   const metaP = fetchMeta(t0); metaP.catch(() => {});
   let first;
@@ -264,12 +265,22 @@ async function refreshAfterSnap(metaP) {
 // الأخبار وحدها ما توقفش الفيد: إذا طاحت نخليو القديمة وتتجدد وحدها كل 10 دقايق.
 const retryable = (e) => !e || !e.status || e.status >= 500 || e.status === 429;
 async function loadFeeds(t0 = Date.now(), tries = 4) {
+  const load = {}; S._feedLoad = load;
+  const meta = S.meta, authed = !!S.meta?.authed, opt = feedOpt(), key = storedKey();
+  // الأخبار مستقلة: لا نحبس أول فيديو حتى يرد طلب الأخبار البطيء.
+  const news = api('/api/feed?tab=news', opt, 15000).then((value) => ({ value }), () => ({}));
   let wait = 2000, last = null;
   for (let i = 0; i < tries; i++) {
-    const [v, n] = await Promise.allSettled([api('/api/feed?tab=videos', feedOpt(), 45000), api('/api/feed?tab=news', feedOpt(), 45000)]);
+    const v = await api('/api/feed?tab=videos', feedOpt(), 45000).then((value) => ({ status: 'fulfilled', value }), (reason) => ({ status: 'rejected', reason }));
     if (v.status === 'fulfilled' && Array.isArray(v.value)) {
       S.items.videos = v.value;
-      if (n.status === 'fulfilled' && Array.isArray(n.value)) S.items.news = n.value; else setTimeout(() => toast('الأخبار ما جاتش درك، تتجدد وحدها'), 2200);
+      void news.then(({ value }) => {
+        if (S._feedLoad !== load || S.meta !== meta || !!S.meta?.authed !== authed || storedKey() !== key) return;
+        if (!Array.isArray(value)) return;
+        S.items.news = value;
+        if (S.tab === 'news') renderNews();
+        updateBadges();
+      }).catch(() => {});
       return;
     }
     last = v.status === 'rejected' ? v.reason : new Error('bad feed');
@@ -323,8 +334,8 @@ function slideHTML(it, i) {
   const saved = S.saved.some((x) => x.key === it.key);
   const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
   const ar = capMode(it) === 'ar';
-  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
-  ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
+  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}${yt ? '' : ' social'}" data-i="${i}" data-key="${esc(it.key)}">
+  ${thumb ? `<div class="bg" data-bg="${esc(thumb)}"></div><img class="thumb" decoding="async" data-src="${esc(thumb)}" data-fall="${esc(fall)}" alt="">` : `<div class="bg skel"></div>`}
   ${!yt ? '<div class="emb"></div>' : ''}
   <div class="shade t"></div><div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
@@ -356,8 +367,31 @@ function slideHTML(it, i) {
   </div>` : ''}
 </section>`;
 }
+// الخلفية المموهة غير لازمة لكل عناصر الفيد دفعة واحدة.
+function syncSlideBackgrounds(i) {
+  for (const bg of $$('#slides .bg[data-bg][style]')) {
+    const j = Number(bg.closest('.slide')?.dataset.i);
+    if (Math.abs(j - i) > 1) bg.removeAttribute('style');
+  }
+  // تفعيل صور الفيديو الحالي والجيران فقط؛ لا طلبات صور لعشرات العناصر البعيدة.
+  for (const img of $$('#slides .thumb[data-src][src]')) {
+    const j = Number(img.closest('.slide')?.dataset.i);
+    if (Math.abs(j - i) > 1) img.removeAttribute('src');
+  }
+  for (const el of $$('#slides .slide.nearby')) {
+    if (Math.abs(Number(el.dataset.i) - i) > 1) el.classList.remove('nearby');
+  }
+  for (let j = Math.max(0, i - 1); j <= i + 1; j++) {
+    const el = slideEl(j), bg = el && $('.bg[data-bg]', el), img = el && $('.thumb[data-src]', el);
+    if (el) el.classList.add('nearby');
+    if (img && !img.hasAttribute('src')) { img.setAttribute('fetchpriority', j === i ? 'high' : 'low'); img.src = img.dataset.src; }
+    if (bg && !bg.style.backgroundImage) bg.style.backgroundImage = 'url(' + JSON.stringify(bg.dataset.bg) + ')';
+  }
+}
 function renderFeed(keepIdx = false) {
   const feed = $('#feed'), box = $('#slides'); S.list = filtered('videos');
+  watchEnd(); pauseActive(); clearInterval(S.timers.stats); clearInterval(S.timers.prog);
+  S._activation = (S._activation || 0) + 1; S.active = null;
   S.players.forEach((P) => P.wrap.classList.add('hide'));
   if (!S.list.length) { box.innerHTML = `<section class="slide"><div class="empty">${S.topic ? `ما كاين حتى فيديو على «${esc(S.topic.label)}» دركا.<br><button class="pill" data-act="clear-topic">بيّن كلش</button>` : 'ما كاين حتى فيديو هنا دركا.<br>بدّل المجال ولا عاود من بعد.'}</div></section>`; pauseActive(); S.idx = -1; return; }
   box.innerHTML = S.list.map(slideHTML).join('');
@@ -365,7 +399,9 @@ function renderFeed(keepIdx = false) {
   const target = keepIdx ? Math.min(S.idx, S.list.length - 1) : 0;
   S.idx = -1; S.active = null;
   feed.scrollTop = target * feed.clientHeight;
-  requestAnimationFrame(() => activate(target));
+  syncSlideBackgrounds(target);
+  const generation = S._activation;
+  requestAnimationFrame(() => { if (generation === S._activation) activate(target); });
 }
 // نحدّث الفيديوهات الجاية بعد التصويت بلا ما نمسّو لي فات
 async function refreshUpcoming() {
@@ -381,7 +417,7 @@ async function refreshUpcoming() {
     const box = $('#slides');
     $$('.slide', box).forEach((el) => { if (+el.dataset.i > S.idx) el.remove(); });
     box.insertAdjacentHTML('beforeend', tail.map((it, j) => slideHTML(it, S.idx + 1 + j)).join(''));
-    preloadNext();
+    syncSlideBackgrounds(S.idx); preloadNext();
   } catch {}
 }
 function setVH() { const h = $('#feed').clientHeight || innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); }
@@ -389,22 +425,39 @@ addEventListener('resize', () => { setVH(); if (S.active && S.idx >= 0) placeWra
 
 // السلايد النشطة: نحسبوها من السكرول
 let scT = null;
-$('#feed').addEventListener('scroll', () => {
+function settleFeed() {
   clearTimeout(scT);
-  scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i); }, 90);
+  const f = $('#feed'); if (S.tab !== 'videos' || !f.clientHeight) return;
+  const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i);
+}
+$('#feed').addEventListener('scroll', () => {
+  clearTimeout(scT); scT = setTimeout(settleFeed, 90);
 }, { passive: true });
+$('#feed').addEventListener('scrollend', settleFeed, { passive: true });
 const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
 function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i >= S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
 
 // ---------- YouTube ----------
 let ytP = null;
 function ytApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
   if (ytP) return ytP;
-  ytP = new Promise((res) => {
-    if (window.YT && window.YT.Player) return res(window.YT);
-    const prev = window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady = () => { prev && prev(); res(window.YT); };
-    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true; document.head.appendChild(s);
+  let script, timer, settled = false;
+  const prev = window.onYouTubeIframeAPIReady;
+  const attempt = new Promise((res, rej) => {
+    const finish = (err) => {
+      if (settled) return; settled = true; clearTimeout(timer);
+      if (window.onYouTubeIframeAPIReady === ready) window.onYouTubeIframeAPIReady = prev;
+      if (err) { script?.remove(); rej(err); } else res(window.YT);
+    };
+    function ready() { try { if (typeof prev === 'function') prev(); } finally { finish(window.YT?.Player ? null : new Error('YouTube API unavailable')); } }
+    window.onYouTubeIframeAPIReady = ready;
+    script = document.createElement('script'); script.src = 'https://www.youtube.com/iframe_api'; script.async = true;
+    script.onerror = () => finish(new Error('YouTube API network error'));
+    timer = setTimeout(() => finish(new Error('YouTube API timeout')), 12000);
+    document.head.appendChild(script);
   });
+  ytP = attempt.catch((err) => { ytP = null; throw err; });
   return ytP;
 }
 async function getPlayers() {
@@ -412,18 +465,25 @@ async function getPlayers() {
   if (S._mk) return S._mk;
   S._mk = (async () => {
     const YT = await ytApi();
-    const mk = (n) => new Promise((res) => {
+    const mk = (n) => new Promise((res, rej) => {
       const wrap = document.createElement('div'); wrap.className = 'pwrap hide'; wrap.innerHTML = `<div id="yt${n}"></div>`; $('#feed').appendChild(wrap);
       const P = { wrap, vid: null, p: null, n };
-      P.p = new YT.Player(`yt${n}`, {
+      let ready = false;
+      const fail = (err) => { if (ready) return; ready = true; clearTimeout(timer); try { P.p?.destroy(); } catch {} wrap.remove(); rej(err); };
+      const timer = setTimeout(() => fail(new Error('Player timeout')), 12000);
+      try { P.p = new YT.Player(`yt${n}`, {
         host: 'https://www.youtube.com', width: '100%', height: '100%',
         playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, iv_load_policy: 3, disablekb: 1, hl: 'ar', cc_lang_pref: 'ar', cc_load_policy: 1, origin: location.origin },
-        events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: () => { if (P === S.active) { toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
-      });
+        events: { onReady: () => { if (!ready) { ready = true; clearTimeout(timer); res(P); } }, onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: () => { if (!ready) { fail(new Error('Player initialization failed')); return; } if (P === S.active) { const generation = S._activation; toast('الفيديو هذا ما يتشغلش هنا، افتح المصدر أو فوّت للتالي'); setTimeout(() => { if (S._activation === generation && P === S.active && S.tab === 'videos') goTo(S.idx + 1); }, 1200); } } },
+      }); } catch (err) { fail(err); }
     });
-    S.players = [await mk(0), await mk(1)];
+    // First player can start immediately. The spare is optional and never blocks playback.
+    S.players = [await mk(0)];
+    if (!navigator.connection?.saveData && !/^(slow-2g|2g)$/.test(navigator.connection?.effectiveType || '')) {
+      void mk(1).then((p) => { S.players.push(p); preloadNext(); }).catch(() => {});
+    }
     return S.players;
-  })();
+  })().finally(() => { S._mk = null; });
   return S._mk;
 }
 function placeWrap(P, i) {
@@ -438,20 +498,30 @@ async function activate(i) {
   if (S.tab !== 'videos' || i < 0 || i >= S.list.length || i === S.idx) return;
   watchEnd();
   const prevEl = slideEl(S.idx); if (prevEl) { prevEl.classList.remove('playing', 'paused'); const e = $('.emb', prevEl); if (e) e.innerHTML = ''; }
+  const generation = S._activation = (S._activation || 0) + 1;
   S.idx = i; const it = S.list[i]; const el = slideEl(i);
+  if (!el) return;
+  pauseActive(); syncSlideBackgrounds(i);
   clearInterval(S.timers.stats); clearInterval(S.timers.prog);
   if (it.platform !== 'youtube') {
     pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.active = null;
     const e = $('.emb', el); if (e) e.innerHTML = `<iframe src="${esc(socialEmbed(it))}" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen loading="lazy"></iframe>`;
-    watchStart(it); S.timers.prog = setInterval(() => watchTick(true, 0, 0), 500);
+    // لا نعدّ تشغيل iframe خارج الشاشة كوقت مشاهدة.
+    watchStart(it); S.timers.prog = setInterval(() => watchTick(!document.hidden && S.tab === 'videos', 0, 0), 500);
     preloadNext(); return;
   }
-  const players = await getPlayers();
-  if (S.idx !== i) return; // تبدلت في الطريق
+  let players;
+  try { players = await getPlayers(); } catch {
+    if (S._activation === generation && S.tab === 'videos' && S.idx === i) {
+      toast('المشغل ما جاوبش. اضغط على عنوان الفيديو لفتحه من المصدر أو مرّر للتالي');
+      el.classList.add('paused');
+    }
+    return;
+  }
+  if (S.tab !== 'videos' || S.idx !== i || S._activation !== generation || S.list[i]?.key !== it.key) return; // تبدلت في الطريق
   let P = players.find((x) => x.vid === it.id) || players.find((x) => x !== S.active) || players[0];
   const other = players.find((x) => x !== P);
-  try { other.p.pauseVideo(); } catch {}
-  other.wrap.classList.add('hide');
+  if (other) { try { other.p.pauseVideo(); } catch {} other.wrap.classList.add('hide'); }
   S.active = P; placeWrap(P, i); P.wrap.classList.remove('hide');
   if (!S.sound) { try { P.p.mute(); } catch {} showUnmute(el); } else { try { P.p.unMute(); } catch {} }
   try {
@@ -465,8 +535,8 @@ async function activate(i) {
 }
 function preloadNext() {
   const n = S.list[S.idx + 1];
-  [S.idx + 1, S.idx + 2].forEach((j) => { const x = S.list[j]; if (x && x.platform === 'youtube') { const im = new Image(); im.src = x.short ? `https://i.ytimg.com/vi/${x.id}/oar2.jpg` : `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`; } });
-  if (!n || n.platform !== 'youtube' || !S.players.length || !S.active) return;
+  // الصور الجاهزة في نافذة الجيران؛ لا Image() إضافية.
+  if (document.hidden || navigator.connection?.saveData || /^(slow-2g|2g)$/.test(navigator.connection?.effectiveType || '') || !n || n.platform !== 'youtube' || !S.players.length || !S.active) return;
   const Q = S.players.find((x) => x !== S.active);
   if (Q && Q.vid !== n.id) { try { Q.p.cueVideoById(n.id); Q.vid = n.id; Q.p.mute(); } catch {} }
 }
@@ -1089,7 +1159,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v29</p>`, 'settings');
+    <p class="note">ريلزات v32</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
@@ -1121,7 +1191,7 @@ function setTab(tab) {
   if (S.tab === tab) return; S.tab = tab;
   $$('.tab').forEach((b) => { b.classList.toggle('active', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
   $('#top').classList.toggle('solid', tab === 'news');
-  if (tab === 'news') { watchEnd(); pauseActive(); $('#feed').classList.add('hidden'); $('#news').classList.remove('hidden'); renderNews(); $('#news').scrollTop = 0; updatePlayIcon(false); }
+  if (tab === 'news') { S._activation = (S._activation || 0) + 1; watchEnd(); pauseActive(); clearInterval(S.timers.stats); clearInterval(S.timers.prog); $$('#feed .emb iframe').forEach((el) => el.remove()); $('#feed').classList.add('hidden'); $('#news').classList.remove('hidden'); renderNews(); $('#news').scrollTop = 0; updatePlayIcon(false); }
   else { $('#news').classList.add('hidden'); $('#feed').classList.remove('hidden'); if (!S.list.length || S._domainDirty) { S._domainDirty = false; renderFeed(); } else { const i = S.idx; S.idx = -1; setVH(); $('#feed').scrollTop = i * $('#feed').clientHeight; S._resume = true; activate(i).finally(() => (S._resume = false)); } }
   updateBadges();
 }
@@ -1148,6 +1218,6 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 // كل 10 دقايق: نحدّثو الأخبار والفيديوهات الجاية بلا ما نقطعو اللي راك تتفرج فيه
-setInterval(async () => { try { const n = await api('/api/feed?tab=news', feedOpt()); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
+setInterval(async () => { if (document.hidden) return; try { const n = await api('/api/feed?tab=news', feedOpt()); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
 setVH();
 boot();

@@ -46,8 +46,15 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .feed::-webkit-scrollbar{display:none}
 .slide{position:relative;height:100dvh;height:var(--vh,100dvh);scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}
-.emb{position:absolute;left:0;right:0;top:var(--topH);bottom:calc(var(--navH) + 150px);z-index:4;display:grid;place-items:center}
-.emb iframe{width:min(100%,360px);height:100%;border:0;border-radius:12px;background:#111}
+.emb{position:absolute;left:0;right:0;top:var(--topH);bottom:var(--navH);z-index:4;display:grid;place-items:center}
+.emb iframe{width:min(100%,540px);height:100%;border:0;border-radius:0;background:#000}
+/* V31: المشغل الاجتماعي يستعمل عرض الهاتف والارتفاع المتاح، بلا قصّ محتوى المشغل الرسمي. */
+@media(max-width:699px){.emb iframe{width:100%}.social .info{bottom:calc(var(--navH) + 14px)}.social .rail{bottom:calc(var(--navH) + 20px)}}
+/* الفيديوهات البعيدة ما تحتاجش blur/animation حتى تقرب من الشاشة. */
+.slide:not(.nearby) .bg{visibility:hidden;filter:none;transform:none;animation:none}
+.slide:not(.nearby) .thumb{transition:none}
+@media(max-height:720px){.rail{gap:8px}.rb .c{width:40px;height:40px}.rb svg{width:24px;height:24px}.info{gap:4px}}
+@media(prefers-reduced-motion:reduce){.skel,.spin{animation:none}.thumb,.sheet,.splash,.bigplay{transition:none}}
 .bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(28px) brightness(.45);transform:scale(1.2)}
 .thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .25s}
 .slide.short .thumb{object-fit:cover}
