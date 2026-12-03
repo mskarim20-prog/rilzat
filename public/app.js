@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v23 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v24 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -968,7 +968,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v23</p>`, 'settings');
+    <p class="note">ريلزات v24</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

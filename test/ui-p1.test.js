@@ -6,10 +6,12 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'ut
 const app = read('app.js'); const css = read('app.css'); const sw = read('sw.js'); const html = read('index.html');
 
 test('SW version bumped to v11 consistently (sw.js, index.html, app label)', () => {
-  assert.match(sw, /const V = 'rilzat-v23'/);
-  assert.ok(sw.includes('/app.js?v=22') && sw.includes('/app.css?v=22'));
-  assert.ok(html.includes('/app.js?v=22') && html.includes('/app.css?v=22'));
-  assert.ok(app.includes('ريلزات v23'));
+  assert.match(sw, /const V = 'rilzat-v24'/);
+  // review #24 follow-up: v23 shipped with SW v23 but assets still ?v=22 — every version number must match the SW cache name
+  const n = sw.match(/rilzat-v(\d+)/)[1];
+  const vs = [...sw.matchAll(/\?v=(\d+)/g), ...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1]);
+  assert.ok(vs.length >= 6 && vs.every((v) => v === n), 'asset ?v= must equal SW version: ' + n + ' vs ' + vs.join(','));
+  assert.ok(app.includes('ريلزات v' + n));
   assert.ok(!/v=10/.test(sw + html));
 });
 
