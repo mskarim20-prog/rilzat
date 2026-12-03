@@ -73,7 +73,7 @@ document.addEventListener('submit', async (e) => {
   const pw = $('#login-pass').value; const err = $('#login-err');
   try {
     const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }), credentials: 'same-origin' });
-    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch {} return; }
+    if (r.ok) { S.meta.authed = true; S.sigOff = false; closeSheet(); toast('دخلت ✓'); try { await loadFeeds(); renderAll(); } catch {} pullSaved(); return; }
     err.textContent = r.status === 429 ? 'محاولات بزاف، استنى شوية وعاود' : 'كلمة السر غالطة';
   } catch { err.textContent = 'ما قدرناش نوصلو للسيرفر'; }
 });
@@ -82,6 +82,18 @@ async function postKey(path, body) {
   const k = voteKey(); if (needKey() && !k) { if (!S.meta.login) toast('هذا يحتاج الرابط الخاص (المفتاح)'); return null; }
   try { return await api(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(needKey() ? { 'x-vote-key': k } : {}) }, body: JSON.stringify(body) }); }
   catch (e) { if (e.status === 403) { localStorage.removeItem('voteKey'); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط'); } else toast('ما تسجلش، عاود'); return null; }
+}
+// ---------- المحفوظات بين الأجهزة (F-30): السيرفر هو المرجع كي تكون داخل؛ بلا دخول تبقى في الجهاز برك ----------
+function savedHeaders() { const need = needKey(); const k = storedKey(); if (need && !k) return null; return { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }; }
+async function savedRemote(body) {
+  const h = savedHeaders(); if (!h) return null;
+  try { const r = await api('/api/saved', body ? { method: 'POST', credentials: 'same-origin', headers: h, body: JSON.stringify(body) } : { credentials: 'same-origin', headers: h }); return r && Array.isArray(r.items) ? r.items : null; }
+  catch (e) { if (e.status === 403 && S.meta) S.meta.authed = false; return null; }
+}
+async function pullSaved() { // دمج: لي في الجهاز وما راهش في السيرفر يطلع، ومن بعد قائمة السيرفر هي لي تبان
+  if (!savedHeaders() || (needKey() && S.meta && S.meta.authed === false && !storedKey())) return;
+  const local = S.saved.slice(); const items = await savedRemote(local.length ? { op: 'merge', items: local } : null);
+  if (items) { S.saved = items; LS.set('rilzat:saved', S.saved); $$('[data-act="save"]').forEach((b) => { const c = b.closest('[data-key]'); if (c) syncSaved(c.dataset.key); }); }
 }
 // ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
 function signal(type, it, extra = {}) {
@@ -151,6 +163,7 @@ async function boot() {
   clearInterval(tick);
   const prev = LS.get('rilzat:lastVisit', null); S.since = prev ? Date.parse(prev) : null; LS.set('rilzat:lastVisit', new Date().toISOString());
   renderAll();
+  pullSaved();
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
 }
 $('#splash-retry').addEventListener('click', boot);
@@ -500,7 +513,7 @@ document.addEventListener('click', async (e) => {
     case 'pj-kpi': pjDo(b, { action: 'kpi', id: b.dataset.id, name: ($('#pj-kn').value || '').trim(), target: ($('#pj-kt').value || '').replace(/[\s,]/g, ''), current: ($('#pj-kc').value || '').replace(/[\s,]/g, '') }); break;
     case 'cost': openCost(); break;
     case 'restore': if (confirm('نرجعو لهاذ النسخة؟ الحالة الحالية تتحفظ نسخة احتياطية قبل.')) { const r = await mgmt('/api/restore', { key: b.dataset.k }); if (r) { toast('رجعت النسخة (' + r.votes + ' تصويت)'); S._dirty = true; openMyData(); } } break;
-    case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
+    case 'forget': { const t = prompt('هذا يحذف نهائيا كل التصويتات والإشارات والتفضيلات والنسخ الاحتياطية (المجالات والروابط والمحفوظات يبقاو). باش تأكد اكتب: احذف'); if (t === 'احذف') { const r = await mgmt('/api/forget', { confirm: 'احذف' }); if (r) { toast('تحذفت الذاكرة'); S._dirty = true; openMyData(); } } else if (t != null) toast('ما تحذف والو'); break; }
     case 'lab': openLab(b.dataset.t || 'project'); break;
     case 'lab-run': labRun(); break;
     case 'ex-run': exRun(); break;
@@ -533,7 +546,7 @@ document.addEventListener('click', async (e) => {
     case 'clear-domain': setDomain('all'); break;
     case 'domain': setDomain(b.dataset.d); closeSheet(); break;
     case 'jump': closeSheet(); jumpTo(b.dataset.k); break;
-    case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); syncSaved(b.dataset.k); openSaved(); break;
+    case 'unsave': S.saved = S.saved.filter((x) => x.key !== b.dataset.k); LS.set('rilzat:saved', S.saved); savedRemote({ op: 'remove', key: b.dataset.k }); syncSaved(b.dataset.k); openSaved(); break;
     case 'set-key': { const k = (prompt('دخّل مفتاح التصويت:') || '').trim(); if (k) { localStorage.setItem('voteKey', k); S.sigOff = false; toast('تسجل المفتاح'); } openSettings(); break; }
     case 'del-key': localStorage.removeItem('voteKey'); toast('تنحى المفتاح من الجهاز'); openSettings(); break;
     case 'login': openLogin(); break;
@@ -568,8 +581,8 @@ async function share(it) {
 }
 function toggleSave(it) {
   const i = S.saved.findIndex((x) => x.key === it.key);
-  if (i >= 0) { S.saved.splice(i, 1); toast('تنحى من المحفوظات'); signal('unsave', it); }
-  else { S.saved.unshift({ key: it.key, kind: it.kind, title: it.title, platform: it.platform, id: it.id, url: it.url, short: it.short, domain: it.domain, channel: it.channel || it.account || it.source, published: it.published, savedAt: new Date().toISOString() }); toast('تحفظ ✓'); signal('save', it); }
+  if (i >= 0) { S.saved.splice(i, 1); toast('تنحى من المحفوظات'); signal('unsave', it); savedRemote({ op: 'remove', key: it.key }); }
+  else { S.saved.unshift({ key: it.key, kind: it.kind, title: it.title, platform: it.platform, id: it.id, url: it.url, short: it.short, domain: it.domain, channel: it.channel || it.account || it.source, published: it.published, savedAt: new Date().toISOString() }); toast('تحفظ ✓'); signal('save', it); savedRemote({ op: 'add', item: S.saved[0] }); }
   LS.set('rilzat:saved', S.saved); syncSaved(it.key);
 }
 function syncSaved(key) { const on = S.saved.some((x) => x.key === key); $$(`[data-key="${CSS.escape(key)}"] [data-act="save"]`).forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }

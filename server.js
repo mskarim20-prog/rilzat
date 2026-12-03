@@ -17,6 +17,7 @@ const BK = require('./lib/backup');
 const REP = require('./lib/report');
 const PJ = require('./lib/projects');
 const VAL = require('./lib/value');
+const SV = require('./lib/saved');
 // قيمة عنصر بالمفتاح (للتقرير): من الكاش الحالي برك؛ العناصر لي خرجو من الكاش ما يتحسبوش (ما نخترعوش)
 function valueLookup() { const m = new Map(); for (const v of cache.videos || []) m.set(itemKey(v), v); return (k) => { const it = m.get(k); return it ? VAL.valueScore(it).score : null; }; }
 const PROJ = PJ.adapterFrom(process.env); // مطفي افتراضيا؛ التخزين قرار المالك (#6)
@@ -75,6 +76,7 @@ let signals = { items: [] };
 let prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
 let backups = { list: [] }; // فهرس النسخ الاحتياطية [{key, at, votes, signals}] (حتى 10)
 let usocial = SO.normalize({ items: [] }); // روابط المالك من TikTok/Instagram/Facebook (خاصة، مخزنة في store فقط)
+let usaved = { items: [] }; // المحفوظات (F-30) متزامنة بين الأجهزة — المالك برك
 let udomains = D.normalize({ list: [] }); // [{code,name,keywords,status,channels,videos,paused,createdAt}]
 let stateReady = !store.remote; // بلا Redis نخدموا من الملفات؛ كي Redis موجود لازم load ينجح قبل أي كتابة
 async function loadState() {
@@ -85,6 +87,7 @@ async function loadState() {
   prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...(await store.load('prefs', {})) };
   udomains = D.normalize(await store.load('domains', { list: [] }));
   usocial = SO.normalize(await store.load('social', { items: [] }));
+  usaved = SV.normalize(await store.load('saved', { items: [] }));
   { const b = await store.load('backups', { list: [] }); backups = { list: Array.isArray(b && b.list) ? b.list.filter((x) => x && /^backup:\d{10,16}$/.test(x.key)) : [] }; }
   stateReady = true;
   console.log(`[state] ${store.remote ? 'Upstash' : 'local'} prefix=${store.prefix} votes=${feedback.votes.length} signals=${signals.items.length} domains=${udomains.list.length}`);
@@ -94,6 +97,7 @@ const saveSignals = () => store.save('signals', signals);
 const savePrefs = () => store.save('prefs', prefs);
 const saveDomains = () => store.save('domains', udomains);
 const saveSocial = () => store.save('social', usocial);
+const saveSaved = () => store.save('saved', usaved);
 const saveBackups = () => store.save('backups', backups);
 const allDomains = () => D.all(DOMAINS, udomains).map((x) => [x.code, x.name]); // بالترتيب وبالأسماء المعدّلة
 const activeDomains = () => D.all(DOMAINS, udomains).filter((x) => !x.archived && !x.paused).map((x) => [x.code, x.name]);
@@ -299,7 +303,7 @@ async function persist(res, saver) {
 // (وما نخلّيش المخزن البعيد نص نص). ما كاين لا لقطة قديمة تتراجع بعد تعديل ناجح لطلب آخر، ولا اكتشاف يتداخل.
 let txChain = Promise.resolve();
 const withLock = (fn) => { const p = txChain.then(fn, fn); txChain = p.catch(() => {}); return p; };
-const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] , social: [() => usocial, (v) => (usocial = v), () => saveSocial()] , backups: [() => backups, (v) => (backups = v), () => saveBackups()] };
+const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] , social: [() => usocial, (v) => (usocial = v), () => saveSocial()] , backups: [() => backups, (v) => (backups = v), () => saveBackups()], saved: [() => usaved, (v) => (usaved = v), () => saveSaved()] };
 async function txLocked(res, names, fn) {
   const snap = Object.fromEntries(names.map((n) => [n, JSON.stringify(TX[n][0]())]));
   const rollback = () => names.forEach((n) => TX[n][1](JSON.parse(snap[n])));
@@ -448,7 +452,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/backups') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, { list: backups.list.slice().reverse() });
     if (u.pathname === '/api/export') {
       if (!canSettings) return send(res, 403, { error: 'auth' });
-      const body = JSON.stringify({ app: 'rilzat', exportedAt: new Date().toISOString(), feedback, signals, prefs, domains: udomains, social: usocial, backups: backups.list }, null, 1);
+      const body = JSON.stringify({ app: 'rilzat', exportedAt: new Date().toISOString(), feedback, signals, prefs, domains: udomains, social: usocial, saved: usaved, backups: backups.list }, null, 1);
       return send(res, 200, body, 'application/json; charset=utf-8', { 'content-disposition': `attachment; filename="rilzat-export-${new Date().toISOString().slice(0, 10)}.json"` });
     }
     if (u.pathname === '/api/restore' && req.method === 'POST') {
@@ -586,6 +590,17 @@ const server = http.createServer(async (req, res) => {
         return tx(res, ['social'], () => { if (!SO.applyCheck(usocial, b.key, chk)) return { ok: false, status: 404, error: 'item' }; it = usocial.items.find((x) => SO.idKey(x) === b.key); return { ok: true, body: () => body(it) }; });
       }
       return send(res, 400, { error: 'action' });
+    }
+    if (u.pathname === '/api/saved') { // F-30: المحفوظات بين الأجهزة (المالك برك؛ ما تبان في حتى عرض عام)
+      if (!canVote) return send(res, 403, { error: 'auth' });
+      if (req.method !== 'POST') return send(res, 200, { items: usaved.items });
+      if (!guard.limit(req, 'saved', 60, 60e3)) return send(res, 429, { error: 'rate' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
+      const done = (r) => (r.ok ? { ok: true, body: () => ({ ok: true, items: usaved.items, persisted: true }) } : r);
+      if (b.op === 'add') return tx(res, ['saved'], () => done(SV.add(usaved, b.item)));
+      if (b.op === 'remove') return tx(res, ['saved'], () => done(SV.remove(usaved, b.key)));
+      if (b.op === 'merge') return tx(res, ['saved'], () => done(SV.merge(usaved, b.items)));
+      return send(res, 400, { error: 'op' });
     }
     if (u.pathname === '/api/votes') return !canVote ? send(res, 403, { error: 'auth' }) : send(res, 200, Object.fromEntries(feedback.votes.map((v) => [v.key, v.vote])));
     if (u.pathname === '/api/refresh' && req.method === 'POST') { if (!canSettings) return send(res, 403, { error: 'key' }); if (!guard.limit(req, 'refresh', 3, 60e3)) return send(res, 429, { error: 'rate' }); await Promise.all([refreshVideos(), refreshNews()]); return send(res, 200, { ok: true }); }
