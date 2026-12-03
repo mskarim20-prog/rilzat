@@ -37,7 +37,7 @@ test('botItems: rejects anything not verified or not matching (never trust the f
   assert.deepStrictEqual(SO.botItems(null, dom, rules, NOW).items, []);
 });
 
-test('API: bot items reach the owner feed only, votes work, invalid items dropped, GET /api/social reports count', async () => {
+test('API: bot items reach password session AND vote-key (?k=) but never anonymous visitors; admin endpoints stay password-only; votes work, invalid items dropped', async () => {
   const dir = tmp('rilzat-p16-'); fs.writeFileSync(path.join(dir, 'cache.json'), JSON.stringify({ videos: [], news: [], errors: [] }));
   const fx = path.join(dir, 'bot.json');
   fs.writeFileSync(fx, JSON.stringify({ items: [
@@ -53,7 +53,24 @@ test('API: bot items reach the owner feed only, votes work, invalid items droppe
     assert.deepStrictEqual(own.map((x) => x.platform + ':' + x.account).sort(), ['tiktok:@hikvision.gulf', 'tiktok:@ilyesderradji']);
     assert.ok(own.every((x) => x.verifiedBy === 'bot' && x.metrics === 'none' && x.why));
     assert.deepStrictEqual((await s.call('/api/feed?tab=videos')).body, [], 'never public');
-    assert.deepStrictEqual((await s.call('/api/feed?tab=videos', { headers: { 'x-vote-key': KEY } })).body, [], 'never for VOTE_KEY');
+    const vk = (await s.call('/api/feed?tab=videos', { headers: { 'x-vote-key': KEY } })).body;
+    assert.deepStrictEqual(vk.map((x) => x.key).sort(), own.map((x) => x.key).sort(), 'vote-key (private link) sees the same bot items as the password session');
+    assert.ok(vk.every((x) => x.verifiedBy === 'bot' && x.metrics === 'none' && x.why && x.platform === 'tiktok'), 'badge/why fields present for vote-key');
+    assert.deepStrictEqual((await s.call('/api/feed?tab=videos&domain=cam', { headers: { 'x-vote-key': KEY } })).body.length, 1, 'domain filter applies for vote-key');
+    assert.strictEqual((await s.call('/api/feed?tab=videos', { headers: { 'x-vote-key': 'wrong-key' } })).body.length, 0, 'wrong key = anonymous = nothing');
+    assert.deepStrictEqual((await s.call('/api/feed?tab=videos', { headers: { 'x-vote-key': KEY } })).body.filter((x) => x.myVote).length, 0);
+    // vote-key can vote and signal on a bot item (persisted); admin endpoints still refuse the key
+    const vr = await s.post({ 'x-vote-key': KEY }, '/api/feedback', { vote: 'like', key: vk[0].key }); assert.strictEqual(vr.status, 200); assert.strictEqual(vr.body.persisted, true);
+    assert.strictEqual(vr.body.votes, 1, 'stored as a full record, not partial');
+    const sg = await s.post({ 'x-vote-key': KEY }, '/api/signal', { key: vk[0].key, type: 'save' }); assert.strictEqual(sg.status, 200); assert.strictEqual(sg.body.ok, true, 'signal accepted for bot item via vote-key');
+    for (const [m, p2, b] of [['GET', '/api/social'], ['POST', '/api/social', { action: 'add', url: 'https://www.tiktok.com/@x/video/7700000000000000009', domain: 'cam' }], ['GET', '/api/report'], ['GET', '/api/insights'], ['GET', '/api/prefs'], ['POST', '/api/domains', { action: 'archive', code: 'cam' }]]) {
+      const r2 = m === 'GET' ? await s.call(p2, { headers: { 'x-vote-key': KEY } }) : await s.post({ 'x-vote-key': KEY }, p2, b);
+      assert.ok([401, 403].includes(r2.status), `${m} ${p2} must refuse the vote key (got ${r2.status})`);
+    }
+    // owner-archived domain: bot items in it vanish for vote-key too (owner settings respected)
+    assert.strictEqual((await s.post(sess, '/api/domains', { action: 'archive', code: 'cam' })).status, 200);
+    assert.strictEqual((await s.call('/api/feed?tab=videos', { headers: { 'x-vote-key': KEY } })).body.filter((x) => x.domain === 'cam').length, 0, 'archived domain hidden for vote-key');
+    assert.strictEqual((await s.post(sess, '/api/domains', { action: 'restore', code: 'cam' })).status, 200);
     const r = await s.post(sess, '/api/feedback', { vote: 'like', key: own[0].key }); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.persisted, true);
     const so = (await s.call('/api/social', { headers: sess })).body; assert.strictEqual(so.bot.count, 2); assert.ok(so.bot.feedAt);
     assert.strictEqual((await s.call('/api/feed?tab=videos&domain=cam', { headers: sess })).body.length, 1, 'domain filter applies');
