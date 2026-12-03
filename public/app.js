@@ -265,7 +265,7 @@ async function refreshAfterSnap(metaP) {
 const retryable = (e) => !e || !e.status || e.status >= 500 || e.status === 429;
 async function loadFeeds(t0 = Date.now(), tries = 4) {
   const load = {}; S._feedLoad = load;
-  const meta = S.meta, opt = feedOpt(), key = storedKey();
+  const meta = S.meta, authed = !!S.meta?.authed, opt = feedOpt(), key = storedKey();
   // الأخبار مستقلة: لا نحبس أول فيديو حتى يرد طلب الأخبار البطيء.
   const news = api('/api/feed?tab=news', opt, 15000).then((value) => ({ value }), () => ({}));
   let wait = 2000, last = null;
@@ -274,7 +274,7 @@ async function loadFeeds(t0 = Date.now(), tries = 4) {
     if (v.status === 'fulfilled' && Array.isArray(v.value)) {
       S.items.videos = v.value;
       void news.then(({ value }) => {
-        if (S._feedLoad !== load || S.meta !== meta || storedKey() !== key) return;
+        if (S._feedLoad !== load || S.meta !== meta || !!S.meta?.authed !== authed || storedKey() !== key) return;
         if (!Array.isArray(value)) return;
         S.items.news = value;
         if (S.tab === 'news') renderNews();
