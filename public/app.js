@@ -198,7 +198,7 @@ function slideHTML(it, i) {
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
     ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
     <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button></div>
-    <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}</span>` : ''}</div>
+    <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}</span>` : ''}</div>
   </div>
   ${yt ? `<div class="ctrl">
     <span class="time">0:00${it.duration ? ' / ' + clock(it.duration) : ''}</span>
@@ -469,6 +469,11 @@ document.addEventListener('click', async (e) => {
     case 'reset': { if (!confirm('متأكد؟ نرجعو الخوارزمية من الصفر (نحفظو نسخة احتياطية).')) break; const r = await postKey('/api/reset', {}); if (r) { toast('ترجعت الخوارزمية من الصفر'); closeSheet(); await loadFeeds(); renderAll(); } break; }
     case 'add-domain': { const name = ($('#nd-name') || {}).value || ''; const kw = (($('#nd-kw') || {}).value || '').split(/[,،]/).map((x) => x.trim()).filter(Boolean); if (name.trim().length < 2) { toast('اكتب اسم المجال'); break; } const r = await postKey('/api/domains', { action: 'add', name: name.trim(), keywords: kw }); if (r) { toast('بدينا ندوّرو على مصادر حقيقية…'); openDomains(); } break; }
     case 'manage-domains': openManage(); break;
+    case 'social': openSocial(); break;
+    case 'so-add': soAdd(); break;
+    case 'so-del': if (confirm('نحذفو هذا الرابط؟')) { if (await mgmt('/api/social', { action: 'delete', key: b.dataset.k })) { S._dirty = true; toast('تحذف'); openSocial(); } } break;
+    case 'so-chk': { const r = await mgmt('/api/social', { action: 'recheck', key: b.dataset.k }); if (r) { toast(SO_ST[(r.item || {}).status] || 'تعاود التحقق'); S._dirty = true; openSocial(); } break; }
+    case 'plat': { const off = new Set((S._ins && S._ins.platformsOff) || []); off.has(b.dataset.p) ? off.delete(b.dataset.p) : off.add(b.dataset.p); const r = await postKey('/api/prefs', { platformsOff: [...off] }); if (r) { S._dirty = true; openSmart(); } break; }
     case 'reload-domains-sheet': openDomains(); break;
     case 'dm-up': case 'dm-down': dmMove(b.dataset.d, act === 'dm-up' ? -1 : 1); break;
     case 'dm-edit': S.manEdit = b.dataset.d; renderManage(); { const i = $('#dm-name'); if (i) i.focus(); } break;
@@ -588,6 +593,7 @@ async function openDomains() {
   const ST = { searching: '⏳ قاعد يدوّر على مصادر…', loading: '⏳ لقينا مصادر، قاعد نجيب الفيديوهات…', done: '✓ جاهز', empty: 'ما لقيناش مصادر كافية', failed: '⚠ فشل البحث' };
   const html = `<div class="dgrid">${opts.map(([k, n, x]) => `<button class="dbtn ${k === S.domain ? 'on' : ''}" data-act="domain" data-d="${k}">${esc(n)} <small>${x}</small></button>`).join('')}</div>
     <button class="btn" style="width:100%;margin-top:12px" data-act="manage-domains">⚙ إدارة المجالات والمصادر</button>
+    <button class="btn" style="width:100%;margin-top:8px" data-act="social">🔗 روابط TikTok · Instagram · Facebook</button>
     ${S.tab === 'videos' ? `<h3 style="font-size:15px;margin:18px 0 8px">+ إضافة مجال</h3>
     <input id="nd-name" class="search-in" placeholder="مثلا: صناعة مواد التغليف" maxlength="80">
     <input id="nd-kw" class="search-in" style="margin-top:8px" placeholder="كلمات إضافية بالإنجليزية (اختياري، فاصلة بيناتهم)">
@@ -664,6 +670,27 @@ async function dmSave(code, reset) {
 }
 async function dmArchive(code, on) { if (await mgmt('/api/domains', { action: on ? 'archive' : 'restore', code })) await dmAfter(on ? 'تأرشف المجال، تقدر ترجعو' : 'رجع المجال'); }
 const SRC_ST = { active: '', muted: 'مكتوم', removed: 'محذوف' };
+const SO_ST = { verified: '✓ متحقق منه، يظهر في الفيد', unverified: 'ما قدرناش نتحقق منو آليا، ما يظهرش', unavailable: 'الفيديو مش متاح (محذوف أو خاص)', mismatch: 'الرابط ما يطابقش صاحب الفيديو', error: 'فشل التحقق، عاود من بعد', pending: 'في الانتظار' };
+async function openSocial() {
+  let r; try { r = await api('/api/social'); } catch (e) { if (e && e.status === 403) { S.meta.authed = false; openLogin('دخّل كلمة السر باش تدير الروابط.'); } else toast('ما قدرناش نجيبو الروابط'); return; }
+  const dn = (c) => (S.meta.domains.find(([k]) => k === c) || [c, c])[1];
+  const rows = r.items.map((x) => `<div class="mrow ${x.status !== 'verified' ? 'arch' : ''}"><div class="mname"><b dir="auto">${esc(PLAT[x.platform] || x.platform)} · ${esc(x.title || (x.meta && x.meta.title) || x.account || x.id)}</b>
+      <div class="note">${esc(dn(x.domain))} · ${esc(SO_ST[x.status] || x.status)}</div><a class="note" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(x.url)}</a></div>
+      <div class="nrow"><button class="pill" data-act="so-chk" data-k="${esc(x.key)}" aria-label="عاود التحقق">عاود التحقق</button><button class="pill" data-act="so-del" data-k="${esc(x.key)}" aria-label="احذف الرابط">حذف</button></div></div>`).join('');
+  openSheet('روابط المنصات', `<p class="note">زيد رابط فيديو <b>عام</b> كامل (ماشي مختصر). نتحققو من TikTok عبر oEmbed الرسمي؛ Instagram وFacebook يحتاجو مفتاح تطبيق Meta، داك علاه يتسجلو بصح <b>ما يظهروش في الفيد</b> حتى نقدرو نتحققو منهم. ما نسجلوش حتى بيانات شخصية، وما ندخلوش لحتى حساب.</p>
+    <input id="so-url" class="search-in" dir="ltr" placeholder="https://www.tiktok.com/@…/video/…" maxlength="500" aria-label="رابط الفيديو">
+    <select id="so-dom" class="search-in" style="margin-top:8px" aria-label="المجال">${S.meta.domains.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select>
+    <input id="so-title" class="search-in" style="margin-top:8px" placeholder="عنوان قصير (اختياري)" maxlength="200" aria-label="العنوان">
+    <input id="so-note" class="search-in" style="margin-top:8px" placeholder="علاش يفيدك؟ (اختياري)" maxlength="300" aria-label="ملاحظة">
+    <button class="btn red" style="width:100%;margin-top:8px" data-act="so-add">زيد الرابط</button>
+    <h3 class="sh">الروابط (${r.items.length}/${r.max})</h3>${rows || '<p class="note">ما زال ما زدت حتى رابط.</p>'}
+    <p class="note">في الفيد: ما نقيسوش الإكمال ولا نسبة المشاهدة لهاذ المنصات (المشغّل ما يعطيهاش)، نحسبو غير مدة الفتح وتقييمك.</p>`, 'social');
+}
+async function soAdd() {
+  const url = ($('#so-url').value || '').trim(); if (!url) return toast('حط الرابط');
+  const r = await mgmt('/api/social', { action: 'add', url, domain: $('#so-dom').value, title: $('#so-title').value, note: $('#so-note').value });
+  if (r) { toast(SO_ST[(r.item || {}).status] || 'تزاد'); S._dirty = true; openSocial(); }
+}
 const WT_KEYS = [['interest', 'اهتمامك'], ['value', 'القيمة'], ['goals', 'أهدافك'], ['cred', 'المصداقية'], ['fresh', 'الحداثة']];
 const TRUST_AR = { high: 'موثوق', normal: 'عادي', low: 'ضعيف الثقة' };
 const actTxt = (a) => !a || a.state === 'unknown' ? 'النشاط: ما نعرفوش بعد' : a.state === 'dormant' ? `خامل: آخر فيديو قبل ${a.days} يوم` : `نشط: آخر فيديو قبل ${a.days} يوم`;
@@ -699,6 +726,7 @@ async function openSmart() {
     <h3 class="sh">مواضيع نقصتها</h3><div class="note">${(d.negativeTopics || []).length ? d.negativeTopics.map(esc).join('، ') : '—'}${(d.excludedTopics || []).map((t) => ` <button class="pill" data-act="incl" data-t="${esc(t)}">${esc(t)} ✕</button>`).join('')}</div>
     <h3 class="sh">أسباب الرفض</h3><div class="note">${Object.entries(d.reasons || {}).map(([k, v]) => `${esc((REASONS.find((r) => r[0] === k) || [k, k === 'none' ? 'بلا سبب' : k])[1])}: ${v}`).join(' · ') || '—'}${d.shallowAversion ? `<br>رفضك للمحتوى السطحي: ${Math.round(d.shallowAversion * 100)}% (نعطيو وزن أكبر للعمق)` : ''}</div>
     <h3 class="sh">الوضعية</h3><div class="nrow">${Object.entries(d.modes).map(([k, n]) => `<button class="pill ${d.mode === k ? 'on save' : ''}" data-act="mode" data-m="${k}">${esc(n)}</button>`).join('')}</div>
+    <h3 class="sh">المنصات في الفيد</h3><div class="nrow">${[['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([p, n]) => { const on = !(d.platformsOff || []).includes(p); return `<button class="pill ${on ? 'on save' : ''}" data-act="plat" data-p="${p}" aria-pressed="${on}">${n}</button>`; }).join('')}</div>
     <h3 class="sh">أوزان الترتيب${d.weights.rankingCustom ? ' <span class="badge">معدّلة</span>' : ''}</h3>${WT_KEYS.map(([k, n]) => { const v = d.weights.ranking[k] || 0; return `<div class="set"><div>${n}</div><div class="nrow" style="margin:0"><button class="pill" data-act="wt" data-k="${k}" data-v="-0.05" aria-label="نقص وزن ${n}">−</button><b style="min-width:40px;text-align:center">${Math.round(v * 100)}%</b><button class="pill" data-act="wt" data-k="${k}" data-v="0.05" aria-label="زيد وزن ${n}">+</button></div></div>`; }).join('')}${d.weights.rankingCustom ? '<button class="pill" data-act="wt-reset" style="margin-top:6px">رجّع الأوزان الافتراضية</button>' : ''}
     <h3 class="sh">أولويات المجالات</h3>${d.domains.map(([k, n]) => `<div class="set"><div>${esc(n)}</div><div class="nrow" style="margin:0"><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.max(-2, (prio[k] || 0) - 1)}" aria-label="نقص أولوية ${esc(n)}">−</button><b style="min-width:26px;text-align:center">${prio[k] > 0 ? '+' : ''}${prio[k] || 0}</b><button class="pill" data-act="prio" data-d="${k}" data-v="${Math.min(2, (prio[k] || 0) + 1)}" aria-label="زيد أولوية ${esc(n)}">+</button></div></div>`).join('')}
     <h3 class="sh">كيفاش نختارو</h3><p class="note">الترتيب: ${WT_KEYS.map(([k, n]) => n + ' ' + Math.round((d.weights.ranking[k] || 0) * 100) + '%').join(' · ')}، ناقص عقوبات (سطحي، مكرر، مبالغة).<br>الخلطة: ${Math.round(d.weights.mix.matched * 100)}% مطابق · ${Math.round(d.weights.mix.related * 100)}% مرتبط · ${Math.round(d.weights.mix.discovery * 100)}% اكتشاف · ${Math.round(d.weights.mix.test * 100)}% تجربة.<br>النقاط: فكرة مشروع +30 · المزيد +25 · حفظ +20 · عجبني +15 · إعادة +8 · كمّلتو +5 · تفويت −3 · ماعجبنيش −20 · سطحي −25 · غير موثوق −40 · حظر = استبعاد.<br>الذاكرة: 24 ساعة، أسبوع، شهر، وطويلة المدى. المجالات الأساسية ما تتنساش بسبب اهتمام مؤقت.<br>التخزين: ${d.store === 'upstash' ? 'دائم (Upstash)' : 'محلي'} · ${d.totals.votes} تصويت · ${d.totals.signals} إشارة</p>

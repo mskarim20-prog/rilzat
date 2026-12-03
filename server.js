@@ -13,6 +13,7 @@ const auth = require('./lib/auth');
 const guard = require('./lib/guard');
 const D = require('./lib/domains');
 const budget = require('./lib/budget');
+const SO = require('./lib/social');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8787);
@@ -64,6 +65,7 @@ let cache = stateRead('cache.json', { videos: [], news: [], videosAt: null, news
 let feedback = { votes: [] };
 let signals = { items: [] };
 let prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
+let usocial = SO.normalize({ items: [] }); // روابط المالك من TikTok/Instagram/Facebook (خاصة، مخزنة في store فقط)
 let udomains = D.normalize({ list: [] }); // [{code,name,keywords,status,channels,videos,paused,createdAt}]
 let stateReady = !store.remote; // بلا Redis نخدموا من الملفات؛ كي Redis موجود لازم load ينجح قبل أي كتابة
 async function loadState() {
@@ -73,6 +75,7 @@ async function loadState() {
   signals = await store.load('signals', stateRead('signals.json', { items: [] }));
   prefs = { priority: {}, mode: 'none', blocked: [], excludedTopics: [], ...(await store.load('prefs', {})) };
   udomains = D.normalize(await store.load('domains', { list: [] }));
+  usocial = SO.normalize(await store.load('social', { items: [] }));
   stateReady = true;
   console.log(`[state] ${store.remote ? 'Upstash' : 'local'} prefix=${store.prefix} votes=${feedback.votes.length} signals=${signals.items.length} domains=${udomains.list.length}`);
 }
@@ -80,6 +83,7 @@ const saveFeedback = () => { stateWrite('feedback.json', feedback); return store
 const saveSignals = () => store.save('signals', signals);
 const savePrefs = () => store.save('prefs', prefs);
 const saveDomains = () => store.save('domains', udomains);
+const saveSocial = () => store.save('social', usocial);
 const allDomains = () => D.all(DOMAINS, udomains).map((x) => [x.code, x.name]); // بالترتيب وبالأسماء المعدّلة
 const activeDomains = () => D.all(DOMAINS, udomains).filter((x) => !x.archived && !x.paused).map((x) => [x.code, x.name]);
 const baseOf = (ch) => baseDomain[ch];
@@ -255,11 +259,12 @@ function feed(tab, domain, personal, owner) {
   let items;
   if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
   else {
-    const soc = (social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` }));
+    const soc = [...(social.items || []).map((s) => ({ ...s, kind: 'video', id: s.url, key: `${s.platform}:${s.url}` })), ...(owner ? SO.feedItems(usocial).filter((i) => D.isKnown(DOMAINS, udomains, i.domain)) : [])];
     items = applyContentRules([...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...soc], 'video').kept;
   }
   if (owner) items = items.filter((i) => !D.isHidden(udomains, i)); // مجال مؤرشف أو مصدر مكتوم/محذوف: أثر إعدادات المالك (جلسة) فقط
   else items = items.filter((i) => !i.discovered); // مصادر الاكتشاف الخاصة ما تبانش للعموم
+  if (personal && Array.isArray(prefs.platformsOff) && prefs.platformsOff.length) items = items.filter((i) => !i.platform || !prefs.platformsOff.includes(i.platform));
   if (domain && domain !== 'all') items = items.filter((i) => i.domain === domain);
   const listed = new Set(accounts.map((a) => a.channelId || a.account).filter(Boolean));
   if (!personal) items = items.filter((i) => !i.domain || !String(i.domain).startsWith('u_'));
@@ -283,7 +288,7 @@ async function persist(res, saver) {
 // (وما نخلّيش المخزن البعيد نص نص). ما كاين لا لقطة قديمة تتراجع بعد تعديل ناجح لطلب آخر، ولا اكتشاف يتداخل.
 let txChain = Promise.resolve();
 const withLock = (fn) => { const p = txChain.then(fn, fn); txChain = p.catch(() => {}); return p; };
-const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] };
+const TX = { feedback: [() => feedback, (v) => (feedback = v), () => saveFeedback()], signals: [() => signals, (v) => (signals = v), () => saveSignals()], prefs: [() => prefs, (v) => (prefs = v), () => savePrefs()], domains: [() => udomains, (v) => (udomains = D.normalize(v)), () => saveDomains()] , social: [() => usocial, (v) => (usocial = v), () => saveSocial()] };
 async function txLocked(res, names, fn) {
   const snap = Object.fromEntries(names.map((n) => [n, JSON.stringify(TX[n][0]())]));
   const rollback = () => names.forEach((n) => TX[n][1](JSON.parse(snap[n])));
@@ -355,7 +360,7 @@ const server = http.createServer(async (req, res) => {
       if (!canVote) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
       if (!['like', 'dislike', 'clear'].includes(b.vote) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
-      const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` }))];
+      const all = [...cache.videos.map((v) => ({ ...v, kind: 'video', key: itemKey(v) })), ...cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), ...(social.items || []).map((s) => ({ ...s, kind: 'video', key: `${s.platform}:${s.url}` })), ...(canSettings ? SO.feedItems(usocial) : [])];
       const it = all.find((x) => x.key === b.key);
       const REASONS = ['topic', 'shallow', 'known', 'creator', 'long', 'unreliable', 'dup', 'goals', 'block_account'];
       const blocking = b.vote === 'dislike' && b.reason === 'block_account' && canSettings;
@@ -374,7 +379,7 @@ const server = http.createServer(async (req, res) => {
       if (!canVote) return send(res, 403, { error: 'vote key' });
       const b = await readBody(req, 2000); if (!b) return send(res, 400, { error: 'bad' });
       if (!['watch', 'skip', 'complete', 'rewatch', 'save', 'unsave', 'share', 'idea', 'more', 'applicable', 'less'].includes(b.type) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
-      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key);
+      const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key) || (canSettings ? SO.feedItems(usocial).find((x) => x.key === b.key) : null);
       if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
       const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
       return tx(res, ['signals'], () => {
@@ -386,7 +391,7 @@ const server = http.createServer(async (req, res) => {
         return { ok: true, body: { ok: true, persisted: true }, after: () => { try { fs.appendFileSync(FEEDBACK_LOG, JSON.stringify({ ...rec, signal: true, at: new Date().toISOString() }) + '\n'); } catch {} } };
       });
     }
-    if (u.pathname === '/api/insights') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, { ...rank.insights(feedback.votes, signals.items, { ...prefs, domainNames: Object.fromEntries(allDomains()) }, cache.videos, Date.now()), domains: allDomains(), blockedNames: prefs.blockedNames || {}, store: store.remote ? 'upstash' : 'local' });
+    if (u.pathname === '/api/insights') return !canSettings ? send(res, 403, { error: 'auth' }) : send(res, 200, { ...rank.insights(feedback.votes, signals.items, { ...prefs, domainNames: Object.fromEntries(allDomains()) }, cache.videos, Date.now()), domains: allDomains(), blockedNames: prefs.blockedNames || {}, platformsOff: prefs.platformsOff || [], store: store.remote ? 'upstash' : 'local' });
     if (u.pathname === '/api/prefs') {
       if (req.method !== 'POST') return canSettings ? send(res, 200, prefs) : send(res, 403, { error: 'auth' });
       if (!canSettings) return send(res, 403, { error: 'vote key' });
@@ -399,6 +404,7 @@ const server = http.createServer(async (req, res) => {
         if (b.unblock) feedback.votes = feedback.votes.filter((v) => !(v.reason === 'block_account' && v.channel === b.unblock));
         if (b.excludeTopic) { const t = rank.tokens(b.excludeTopic)[0]; if (t && !prefs.excludedTopics.includes(t)) prefs.excludedTopics.push(t); }
         if (b.includeTopic) prefs.excludedTopics = prefs.excludedTopics.filter((t) => t !== b.includeTopic);
+        if (b.platformsOff !== undefined) { if (!Array.isArray(b.platformsOff) || b.platformsOff.some((x) => !['youtube', ...SO.PLATFORMS].includes(x))) return { ok: false, status: 400, error: 'platforms' }; prefs.platformsOff = [...new Set(b.platformsOff)]; }
         if (b.weights === null) delete prefs.weights;
         else if (b.weights && typeof b.weights === 'object') { const w = {}; for (const k of Object.keys(rank.RANK_W)) if (b.weights[k] != null) { const n = Number(b.weights[k]); if (!Number.isFinite(n) || n < 0 || n > 1) return { ok: false, status: 400, error: 'weights' }; w[k] = n; } if (!Object.values({ ...rank.RANK_W, ...w }).some((x) => x > 0)) return { ok: false, status: 400, error: 'weights' }; prefs.weights = { ...(prefs.weights || {}), ...w }; }
         if (b.mix && typeof b.mix === 'object') { const m = {}; for (const k of ['matched', 'related', 'discovery', 'test']) if (b.mix[k] != null) { const n = Number(b.mix[k]); if (!Number.isFinite(n)) return { ok: false, status: 400, error: 'mix' }; m[k] = Math.max(0, Math.min(1, n)); } const sum = Object.values({ ...rank.MIX, ...m }).reduce((a, c) => a + c, 0); if (sum > 0.95 && sum < 1.05) prefs.mix = m; }
@@ -477,6 +483,30 @@ const server = http.createServer(async (req, res) => {
       if (b.action === 'trust') return mutateDomains(res, () => D.setTrust(DOMAINS, udomains, b.code, b.channelId, b.grade, accounts, baseOf));
       return mutateDomains(res, () => D.setSource(DOMAINS, udomains, b.code, b.channelId, b.action, accounts, baseOf));
     }
+    if (u.pathname === '/api/social') {
+      if (!canSettings) return send(res, 403, { error: 'auth' });
+      if (req.method !== 'POST') return send(res, 200, { items: usocial.items.map((x) => ({ ...x, key: SO.idKey(x) })), platforms: SO.PLATFORMS, max: SO.MAX_ITEMS, verifiable: ['tiktok'] });
+      if (!guard.limit(req, 'social', 30, 60e3)) return send(res, 429, { error: 'rate' });
+      const b = await readBody(req); if (!b) return send(res, 400, { error: 'bad' });
+      const domainOk = (c) => D.isKnown(DOMAINS, udomains, c);
+      const rulesOk = (t) => (checkRules(t || '', 'video').hide ? 'rules' : null);
+      const body = (it) => ({ ok: true, persisted: true, item: it ? { ...it, key: SO.idKey(it) } : undefined });
+      if (b.action === 'add') {
+        const p = SO.parse(b.url); if (!p) return send(res, 400, { ok: false, error: 'url', message: 'الرابط لازم يكون رابط فيديو عام كامل من TikTok أو Instagram أو Facebook (بلا روابط مختصرة)' });
+        const chk = await SO.verify(p, socialFetch); // الشبكة برّا القفل
+        let added = null;
+        return tx(res, ['social'], () => { const r = SO.add(usocial, p, b, domainOk, rulesOk); if (!r.ok) return r; SO.applyCheck(usocial, SO.idKey(r.item), chk); added = r.item; return { ok: true, body: () => body(added) }; });
+      }
+      if (typeof b.key !== 'string' || b.key.length > 80) return send(res, 400, { error: 'key' });
+      if (b.action === 'edit') { let it = null; return tx(res, ['social'], () => { const r = SO.edit(usocial, b.key, b, domainOk, rulesOk); if (r.ok) it = r.item; return r.ok ? { ok: true, body: () => body(it) } : r; }); }
+      if (b.action === 'delete') return tx(res, ['social'], () => SO.remove(usocial, b.key));
+      if (b.action === 'recheck') {
+        const cur = usocial.items.find((x) => SO.idKey(x) === b.key); if (!cur) return send(res, 404, { error: 'item' });
+        const chk = await SO.verify(cur, socialFetch); let it = null;
+        return tx(res, ['social'], () => { if (!SO.applyCheck(usocial, b.key, chk)) return { ok: false, status: 404, error: 'item' }; it = usocial.items.find((x) => SO.idKey(x) === b.key); return { ok: true, body: () => body(it) }; });
+      }
+      return send(res, 400, { error: 'action' });
+    }
     if (u.pathname === '/api/votes') return !canVote ? send(res, 403, { error: 'auth' }) : send(res, 200, Object.fromEntries(feedback.votes.map((v) => [v.key, v.vote])));
     if (u.pathname === '/api/refresh' && req.method === 'POST') { if (!canSettings) return send(res, 403, { error: 'key' }); if (!guard.limit(req, 'refresh', 3, 60e3)) return send(res, 429, { error: 'rate' }); await Promise.all([refreshVideos(), refreshNews()]); return send(res, 200, { ok: true }); }
     // static
@@ -493,6 +523,14 @@ const server = http.createServer(async (req, res) => {
 
 // اكتشاف مصادر المجال في الخلفية، ومن بعد نحدّثو الفيديوهات باش يوصل المحتوى للصفحة الرئيسية
 // seam للاختبارات فقط: DISCOVER_FIXTURE (مع DISABLE_REFRESH) يعوّض البحث في يوتيوب بملف JSON محلي
+// التحقق من روابط المنصات: مستضيف ثابت (TikTok oEmbed)، بلا تتبّع تحويلات، سقف حجم ووقت. seam للاختبارات: SOCIAL_FIXTURE (مع DISABLE_REFRESH)
+async function socialFetch(url) {
+  if (!url.startsWith('https://www.tiktok.com/oembed?url=')) throw new Error('host');
+  if (process.env.DISABLE_REFRESH && process.env.SOCIAL_FIXTURE) { const fx = JSON.parse(fs.readFileSync(process.env.SOCIAL_FIXTURE, 'utf8')); const r = fx[url]; if (!r) throw new Error('fixture'); return r; }
+  const r = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (rilzat)' }, signal: AbortSignal.timeout(8000) });
+  const t = (await r.text()).slice(0, 65536); let json = null; try { json = JSON.parse(t); } catch {}
+  return { status: r.status, json };
+}
 const runDiscover = (name, kw) => (process.env.DISABLE_REFRESH && process.env.DISCOVER_FIXTURE
   ? Promise.resolve(JSON.parse(fs.readFileSync(process.env.DISCOVER_FIXTURE, 'utf8')))
   : discover(name, kw));
