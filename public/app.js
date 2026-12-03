@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v24 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v25 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -53,6 +53,8 @@ $('#play-ico').outerHTML = ICON.play.replace('<svg ', '<svg id="play-ico" ');
 const storedKey = () => { try { return localStorage.getItem('voteKey') || ''; } catch { return ''; } };
 // الدخول: كوكي جلسة (كلمة السر) ولا المفتاح القديم. needKey = لازم نبعثو المفتاح في الرأس
 const needKey = () => !!(S.meta && S.meta.votesNeedKey && !S.meta.authed);
+// قراءة الفيد بالرابط الخاص: نبعثو المفتاح في الرأس (باش تبان فيديوهات البوت وتصويتاتك). بلا مفتاح = زائر
+const feedOpt = () => { const k = needKey() ? storedKey() : ''; return k ? { headers: { 'x-vote-key': k } } : {}; };
 const canWrite = () => !needKey() || !!storedKey();
 function voteKey(ask = true) {
   if (!needKey()) return '';
@@ -169,7 +171,7 @@ async function boot() {
 $('#splash-retry').addEventListener('click', boot);
 
 async function loadFeeds() {
-  const [v, n] = await Promise.all([api('/api/feed?tab=videos', {}, 25000), api('/api/feed?tab=news', {}, 25000)]);
+  const [v, n] = await Promise.all([api('/api/feed?tab=videos', feedOpt(), 25000), api('/api/feed?tab=news', feedOpt(), 25000)]);
   S.items.videos = Array.isArray(v) ? v : []; S.items.news = Array.isArray(n) ? n : [];
 }
 // فلتر الموضوع (F-31): نضغط على موضوع (من «علاش هذا؟» ولا من خريطة المواضيع) يبقاو غير العناصر لي فيها هاذ الموضوع. للجلسة برك.
@@ -262,7 +264,7 @@ function renderFeed(keepIdx = false) {
 // نحدّث الفيديوهات الجاية بعد التصويت بلا ما نمسّو لي فات
 async function refreshUpcoming() {
   try {
-    const fresh = await api('/api/feed?tab=videos', {}, 15000); if (!Array.isArray(fresh)) return;
+    const fresh = await api('/api/feed?tab=videos', feedOpt(), 15000); if (!Array.isArray(fresh)) return;
     const byKey = new Map(fresh.map((x) => [x.key, x]));
     S.items.videos = S.items.videos.map((x) => byKey.get(x.key) ? { ...byKey.get(x.key), myVote: byKey.get(x.key).myVote } : x);
     if (S.tab !== 'videos' || S.idx < 0) return;
@@ -968,7 +970,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v24</p>`, 'settings');
+    <p class="note">ريلزات v25</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
@@ -1027,6 +1029,6 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 // كل 10 دقايق: نحدّثو الأخبار والفيديوهات الجاية بلا ما نقطعو اللي راك تتفرج فيه
-setInterval(async () => { try { const n = await api('/api/feed?tab=news'); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
+setInterval(async () => { try { const n = await api('/api/feed?tab=news', feedOpt()); if (Array.isArray(n)) { S.items.news = n; if (S.tab === 'news') renderNews(); } await refreshUpcoming(); updateBadges(); } catch {} }, 10 * 60e3);
 setVH();
 boot();

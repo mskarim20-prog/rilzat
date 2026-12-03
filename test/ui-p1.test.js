@@ -6,7 +6,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'ut
 const app = read('app.js'); const css = read('app.css'); const sw = read('sw.js'); const html = read('index.html');
 
 test('SW version bumped to v11 consistently (sw.js, index.html, app label)', () => {
-  assert.match(sw, /const V = 'rilzat-v24'/);
+  assert.match(sw, /const V = 'rilzat-v25'/);
   // review #24 follow-up: v23 shipped with SW v23 but assets still ?v=22 — every version number must match the SW cache name
   const n = sw.match(/rilzat-v(\d+)/)[1];
   const vs = [...sw.matchAll(/\?v=(\d+)/g), ...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1]);
@@ -79,4 +79,10 @@ test('display escapes names/keywords (XSS); title uses textContent; confirm uses
   assert.ok(app.includes('const n = esc(x.name)') && app.includes('const nm = esc(x.name)'));
   const open = app.slice(app.indexOf('function openSheet'), app.indexOf('function closeSheet'));
   assert.ok(open.includes("textContent = title") && open.includes('innerHTML = html'), 'sheet title is not HTML');
+});
+
+test('feed GETs send the stored vote key (private ?k= link must see bot TikTok items) and never the key for anonymous', () => {
+  assert.ok(/const feedOpt = \(\) =>[^\n]*needKey\(\)[^\n]*storedKey\(\)[^\n]*'x-vote-key'/.test(app), 'feedOpt helper');
+  const feedCalls = [...app.matchAll(/api\('\/api\/feed\?tab=(videos|news)'[^)]*\)/g)].map((m) => m[0]);
+  assert.ok(feedCalls.length >= 4 && feedCalls.every((c) => c.includes('feedOpt()')), 'every /api/feed call uses feedOpt(): ' + feedCalls.join(' | '));
 });
