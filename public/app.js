@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v29 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v30 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -55,7 +55,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v29';
+const APP_V = 'v30';
 // سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
 function why(e) {
   if (!e) return 'سبب غير معروف';
@@ -325,7 +325,7 @@ function slideHTML(it, i) {
   const ar = capMode(it) === 'ar';
   return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
   ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
-  ${!yt ? '<div class="emb"></div>' : ''}
+  ${!yt ? '<div class="emb"></div><div class="swc"><button class="pill swc-go" data-act="emb-go" aria-label="فعّل لمس الفيديو">▶ اضغط باش تتحكم في الفيديو</button><span class="swc-hint">اسحب للفيديو الجاي</span></div><div class="swb t"></div><div class="swb b"></div>' : ''}
   <div class="shade t"></div><div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
   <div class="bigplay">${ICON.play}</div>
@@ -396,6 +396,40 @@ $('#feed').addEventListener('scroll', () => {
 const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
 function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i >= S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
 
+// v30: بطاقات TikTok/Instagram فيها iframe من دومين آخر: اللمسة فوقو ما توصلش للفيد (السحب ما يبدّلش الفيديو).
+// 1) شريطين شفافين (فوق/تحت الـiframe) ديما يسحبو الفيد. 2) الـiframe يتصغّر ليدخل كامل بين الشريطين بلا ما يتغطى بالنص ولا يتسكرول من داخلو.
+const EMB_W = 360, EMB_H = 640;
+function fitEmb(el) {
+  try {
+    const e = $('.emb', el), info = $('.info', el); if (!e || !info) return;
+    const sh = el.clientHeight, top = e.offsetTop;
+    let bottom = sh - info.offsetTop + 6; if (sh - top - bottom < 260) bottom = parseFloat(getComputedStyle(e).bottom) || bottom;
+    el.style.setProperty('--embB', bottom + 'px');
+    const hh = sh - top - bottom, ww = e.clientWidth || EMB_W;
+    el.style.setProperty('--es', String(Math.max(0.4, Math.min(1, hh / EMB_H, ww / EMB_W)).toFixed(3)));
+  } catch {}
+}
+addEventListener('resize', () => { const el = slideEl(S.idx); if (el && $('.emb', el)) fitEmb(el); });
+// سحبة قصيرة ولكن واضحة (>40px) لازم تبدّل الفيديو كيما التيك توك، حتى كان السكرول الطبيعي رجّع للفيديو لي كان
+(() => {
+  const f = $('#feed'); let g = null;
+  f.addEventListener('touchstart', (e) => { g = e.touches.length === 1 ? { y: e.touches[0].clientY, t: Date.now(), i: Math.round(f.scrollTop / f.clientHeight) } : null; }, { passive: true });
+  f.addEventListener('touchcancel', () => { g = null; }, { passive: true });
+  f.addEventListener('touchend', (e) => {
+    const d = g; g = null; if (!d || S.tab !== 'videos' || S.sheet || !e.changedTouches.length) return;
+    const dy = e.changedTouches[0].clientY - d.y; if (Math.abs(dy) < 40 || Date.now() - d.t > 900) return;
+    let last = -1, same = 0, n = 0;
+    const iv = setInterval(() => {
+      const h = f.clientHeight, st = f.scrollTop; n++;
+      same = Math.abs(st - last) < 0.5 ? same + 1 : 0; last = st;
+      if (same < 2 && n < 20) return; clearInterval(iv);
+      const r = st % h; if (r > 2 && h - r > 2) return;
+      if (Math.round(st / h) !== d.i) return; // السكرول الطبيعي بدّل
+      const next = d.i + (dy < 0 ? 1 : -1); if (next >= 0 && next < S.list.length) goTo(next, true);
+    }, 60);
+  }, { passive: true });
+})();
+
 // ---------- YouTube ----------
 let ytP = null;
 function ytApi() {
@@ -443,6 +477,7 @@ async function activate(i) {
   if (it.platform !== 'youtube') {
     pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.active = null;
     const e = $('.emb', el); if (e) e.innerHTML = `<iframe src="${esc(socialEmbed(it))}" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen loading="lazy"></iframe>`;
+    fitEmb(el);
     watchStart(it); S.timers.prog = setInterval(() => watchTick(true, 0, 0), 500);
     preloadNext(); return;
   }
@@ -597,6 +632,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act; const root = b.closest('[data-key]'); const key = root && root.dataset.key; const it = key ? findItem(key) : null;
   switch (act) {
+    case 'emb-go': { const sl = b.closest('.slide'); if (sl) sl.classList.add('tt-i'); break; }
     case 'like': { const r = await vote(key, 'like'); if (r) setTimeout(refreshUpcoming, 500); break; }
     case 'dislike': {
       const r = await vote(key, 'dislike');
@@ -1089,7 +1125,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v29</p>`, 'settings');
+    <p class="note">ريلزات v30</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

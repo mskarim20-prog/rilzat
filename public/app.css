@@ -46,8 +46,16 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .feed::-webkit-scrollbar{display:none}
 .slide{position:relative;height:100dvh;height:var(--vh,100dvh);scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}
-.emb{position:absolute;left:0;right:0;top:var(--topH);bottom:calc(var(--navH) + 150px);z-index:4;display:grid;place-items:center}
-.emb iframe{width:min(100%,360px);height:100%;border:0;border-radius:12px;background:#111}
+.emb{position:absolute;left:0;right:0;top:var(--topH);bottom:var(--embB,calc(var(--navH) + 150px));z-index:4;overflow:hidden}
+.emb iframe{position:absolute;left:50%;top:50%;width:360px;height:640px;transform:translate(-50%,-50%) scale(var(--es,.9));border:0;border-radius:12px;background:#111}
+/* شريطين شفافين فوق/تحت الـiframe: يسحبو الفيد (iframe من دومين آخر يبلع اللمسة) */
+.swb{position:absolute;left:0;right:0;height:96px;z-index:5;touch-action:pan-y;background:transparent}
+.swc{position:absolute;left:0;right:0;top:var(--topH);bottom:var(--embB,calc(var(--navH) + 150px));z-index:5;touch-action:pan-y;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding-bottom:14px}
+.swc .pill{background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);touch-action:manipulation}
+.swc-hint{font-size:12px;color:rgba(255,255,255,.7);text-shadow:0 1px 2px #000;pointer-events:none}
+.slide.tt-i .swc{display:none}
+.swb.t{top:var(--topH)}
+.swb.b{bottom:var(--embB,calc(var(--navH) + 150px))}
 .bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(28px) brightness(.45);transform:scale(1.2)}
 .thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .25s}
 .slide.short .thumb{object-fit:cover}
