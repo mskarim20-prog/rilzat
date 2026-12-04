@@ -81,3 +81,9 @@ test('isCorp covers more brand channels, Arabic names, mixed-case suffixes and t
   assert.ok(!rank.isCorp({ channel: 'Hikmet Academy', title: 'Sales' }), 'no loose prefix false positive');
   assert.ok(!rank.isCorp({ channel: 'Alex Hormozi', title: 'Sales' }));
 });
+
+test('isCorp false-positive check on every real non-brand channel name in the cache (issue #40)', () => {
+  const names = ['Alex Hormozi', 'ePreneurs', 'Codie Sanchez', 'Goldenshiny Trading', 'Finance Bdarija', 'Ahmed Hisham Banknote', 'Mounaim RA', 'BBC Learning English', 'علي الحامد', 'Aziz Nawfal  | عزيز نوفل', 'Graham Stephan', 'yaserbabachina', 'English with Lucy', "Rachel's English", 'Salem DZTube', 'walid mahdi', 'ePreneurs حسام الدين حسن', 'Yehia Tech يحيى تك', 'مدرسة الذكاء الاصطناعي', 'Matt Wolfe', 'Naif Almahmoud نايف المحمود', 'احتراف كاميرات المراقبة', 'Ilyes Derradji', 'Elmoudjaz', 'TSA', 'Reuters', 'Swanson Business', 'Axis Bank News'];
+  for (const n of names) assert.ok(!rank.isCorp({ channel: n, title: 'English title here' }), 'not corp: ' + n);
+  for (const n of ['Hikvision Corporate Channel', 'Dahua Technology Channel']) assert.ok(rank.isCorp({ channel: n, title: 'English title here' }), 'corp: ' + n);
+});
