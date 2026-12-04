@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v31 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v32 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -55,7 +55,10 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v31';
+const APP_V = 'v32';
+// v32: تنبيه واضح كي يطيح النت ويرجع (الفيد المحفوظ يبقى يخدم)
+window.addEventListener('offline', () => { try { toast('ما كاينش نت. تشوف النسخة المحفوظة'); } catch {} });
+window.addEventListener('online', () => { try { toast('رجع النت ✓'); } catch {} });
 // سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
 function why(e) {
   if (!e) return 'سبب غير معروف';
@@ -356,7 +359,7 @@ function slideHTML(it, i) {
     <a class="title" dir="auto" href="${esc(origUrl(it))}" target="_blank" rel="noopener">${esc(it.title)}</a>
     <div class="tags" dir="auto">${hashtags(it).map(esc).join(' ')}</div>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
-    ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
+    ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : it.whyAuto ? `<div class="usef auto" dir="auto">من وصف الفيديو: ${esc(it.whyAuto)}</div>` : ''}
     <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b>${reasonTxt(it.reason)}</button>${it.value ? `<span class="vchip v-${esc(it.value.grade)}" aria-label="قيمة المحتوى ${+it.value.score} من 100">قيمة ${+it.value.score}</span>` : ''}</div>
     <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}${it.verifiedBy === 'bot' ? ' · 🤖 اختارها البوت' : ''}</span>` : ''}</div>
   </div>
@@ -1148,7 +1151,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v31</p>`, 'settings');
+    <p class="note">ريلزات v32</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
