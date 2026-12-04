@@ -191,8 +191,56 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-03T11:51:14Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7715112120270359829",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7715112120270359829",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "ai",
+   "title": "الذكاء الاصطناعي في التجارة الإلكترونية: كل مهمة عندها مختص (Claude)",
+   "why": "قسّم خدمة المتجر لمهام، وكل مهمة يديرها Claude كمختص. ينفع لي يخدم بلا فريق كيما Vortech.",
+   "published": "2026-12-03T16:15:20Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-04T07:21:39Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7714733350551866645",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7714733350551866645",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "ecom",
+   "title": "ماشي كل منتج يتباع تقدر تبيعو: Claude يحقق شكون يبيعو",
+   "why": "قبل ما تتبع منتج «رابح» في فرنسا، شوف شكون يبيعو ومنين: هذا السؤال يبدل الحساب كامل.",
+   "published": "2026-12-02T15:45:31Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-04T07:21:39Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7713635652314729748",
+   "url": "https://www.tiktok.com/@flexdz.ecommerce/video/7713635652314729748",
+   "account": "@flexdz.ecommerce",
+   "author": "Flex eCommerce",
+   "domain": "ecom",
+   "title": "توزيع الطلبات على عمال التأكيد بمختلف استراتيجيات التوزيع",
+   "why": "كيفاش توزع طلبات الـCOD على عمال التأكيد بعدة طرق. تنفعك كي يكثر الطلب ويولي عندك أكثر من واحد يأكد.",
+   "published": "2026-11-29T16:45:53Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-04T07:21:39Z"
+   }
   }
  ],
- "updatedAt": "2026-12-03T11:51:14Z",
+ "updatedAt": "2026-12-04T07:21:39Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
