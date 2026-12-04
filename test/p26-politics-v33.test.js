@@ -49,3 +49,8 @@ test('zellige alone (craft) is not political, only with UNESCO dispute framing',
   assert.ok(!hit('شرح صناعة الزليج التقليدي في فاس'));
   assert.ok(!hit('Zellige tiles for your riad: price per m2'));
 });
+
+test('issue #41: leader names — hide political uses, keep surnames/brands/space colonisation (more cases)', () => {
+  for (const t of ['Putin meets Erdogan in Moscow', 'ماكرون يستقبل وفدا', 'تبون يستقبل سفير', 'الرئيس السيسي يفتتح', 'Abdel Fattah el-Sisi speech']) assert.ok(hit(t), 'hide: ' + t);
+  for (const t of ['محمد السيسي مدرب المبيعات: كيف تبيع أكثر', 'Macron Sports football kit review for your shop', 'Colonisation of Mars: what engineers must solve', 'Space colonization and the AI economy', 'Trump tariffs and Shopify sellers: what changes', 'Military-grade ruggedized tablet review', 'كيفاش تفاوض مع المورد الصيني؟']) assert.ok(!hit(t), 'keep: ' + t + ' ' + JSON.stringify(hit(t)));
+});
