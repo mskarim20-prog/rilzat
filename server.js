@@ -173,6 +173,7 @@ function applyContentRules(items, kind) {
   if (kind !== 'news') { try { polCh = rules.politicalChannels(items, compiledRules); } catch (e) { console.error('[rules] channels', e.message); } }
   const kept = [], hidden = [];
   for (const it of items) {
+    if (kind !== 'news') { const hb = rules.halalBlock(it); if (hb) { hidden.push({ it, reason: hb.hide, hit: hb.hit }); continue; } }
     const r = checkRules(`${it.title || ''} ${it.description || ''}`, kind, it.id);
     if (r.hide) { hidden.push({ it, reason: r.hide, hit: r.hit }); continue; }
     const ch = it.channelId || it.account;

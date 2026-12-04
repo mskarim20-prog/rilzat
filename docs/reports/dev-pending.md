@@ -53,3 +53,7 @@
 - YouTube embed errors 100/101/150 hide that video on the device for 14 days (no embeddability data server-side, so cannot be pre-filtered).
 - Generic «ليش جبتلي هذا؟» sentences are hidden (no LLM); specific ones stay. aria-hidden on the swipe bands.
 - Known: CLS 0.096 in Lighthouse comes from the splash hiding; v30/v31 FCP unchanged.
+
+## v31.1 (server-only) — halal rule: no leverage/CFD broker promotion
+- `lib/rules.js`: `BLOCKED_VIDEO_IDS` (r61Ud52GFVI: description has an XTB CFD referral link) + `brokerLink()` host check over URLs in the description (xtb, etoro, exness, xm.com, icmarkets, plus500, binance, avatrade, fxpro, pepperstone, roboforex, hfm, octafx, olymptrade, iqoption, quotex, pocketoption, bybit). Hooked in `applyContentRules` (refresh + feed) for non-news. No network calls; shortened links (bit.ly…) and plain-text mentions are not detected by design.
+- Public assets unchanged, label stays v31.
