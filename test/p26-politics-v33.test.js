@@ -54,3 +54,8 @@ test('issue #41: leader names — hide political uses, keep surnames/brands/spac
   for (const t of ['Putin meets Erdogan in Moscow', 'ماكرون يستقبل وفدا', 'تبون يستقبل سفير', 'الرئيس السيسي يفتتح', 'Abdel Fattah el-Sisi speech']) assert.ok(hit(t), 'hide: ' + t);
   for (const t of ['محمد السيسي مدرب المبيعات: كيف تبيع أكثر', 'Macron Sports football kit review for your shop', 'Colonisation of Mars: what engineers must solve', 'Space colonization and the AI economy', 'Trump tariffs and Shopify sellers: what changes', 'Military-grade ruggedized tablet review', 'كيفاش تفاوض مع المورد الصيني؟']) assert.ok(!hit(t), 'keep: ' + t + ' ' + JSON.stringify(hit(t)));
 });
+
+test('issue #42: bare «السيسي» headlines with a news verb are still hidden, surnames are not', () => {
+  for (const t of ['السيسي يلتقي وفدا من رجال الأعمال', 'السيسي يوجه الحكومة بتخفيض الأسعار', 'قال السيسي إن الاقتصاد', 'Sisi meets business leaders', 'أمر السيسي بافتتاح المشروع']) assert.ok(hit(t), 'hide: ' + t);
+  for (const t of ['محمد السيسي مدرب المبيعات: كيف تبيع أكثر', 'السيسي للتجارة الإلكترونية: عرض الأسعار', 'Sisi Fashion store: new collection', 'كيفاش تستقبل الزبون في المحل']) assert.ok(!hit(t), 'keep: ' + t + ' ' + JSON.stringify(hit(t)));
+});
