@@ -77,7 +77,7 @@ test('best mode drops low-ValueScore items (anti-trivial), keeps curated; other 
   assert.strictEqual(rank.MODES.best.minValue, 45);
   const now = Date.parse('2026-12-03T10:00:00Z');
   const mk = (id, title, extra = {}) => ({ platform: 'youtube', id, key: 'youtube:' + id, title, channelId: 'c' + id, domain: 'biz', published: new Date(now - 864e5).toISOString(), duration: 1500, short: false, stats: {}, ...extra });
-  const trivial = mk('t', 'WOW #a #b #c'), curated = mk('c', 'WOW #a #b #c', { curated: true });
+  const trivial = mk('t', 'WOW #a #b #c'), curated = mk('c', 'WOW #a #b #c (curated copy)', { curated: true });
   const lowOk = (r) => r.every((x) => x.curated || x.value.score >= 45);
   const ms = rank.MODES.best.minScore; rank.MODES.best.minScore = 0; // نعزلو أرضية القيمة وحدها
   let best; try { best = rank.rankItems([trivial, curated], [], { prefs: { mode: 'best', priority: {} }, now }); } finally { rank.MODES.best.minScore = ms; }

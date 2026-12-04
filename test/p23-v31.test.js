@@ -1,0 +1,70 @@
+'use strict';
+// v31: وزن الصور عند الفتح، ترتيب الشاشة الأولى، فيديوهات ما تتشغلش، جمل «ليش جبتلي هذا؟» العامة
+const test = require('node:test'); const assert = require('node:assert');
+const fs = require('fs'); const path = require('path');
+const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+const rank = require('../lib/rank');
+
+test('images: only the first 4 cards load thumb+blurred bg at render; the rest wait for loadNear (current ±3)', () => {
+  assert.ok(app.includes("${i < 4 ? `style=\"background-image:url('${thumb}')\"` : ''}"), 'bg url only for near cards');
+  assert.ok(app.includes("${i < 4 ? `src=\"${thumb}\"` : `data-src=\"${thumb}\"`}"), 'img src only for near cards');
+  assert.match(app, /function loadNear\(c\)[\s\S]*?Math\.max\(0, c - 3\); i <= c \+ 3/);
+  assert.ok(app.includes("img.thumb[data-src]") && app.includes('bg.style.backgroundImage'));
+  // called on scroll, on activation, after render and after the list refresh
+  assert.ok(app.includes('loadNear(Math.round(f.scrollTop')); assert.ok(app.includes('const el = slideEl(i); loadNear(i);'));
+  assert.ok(app.includes('loadNear(target);')); assert.ok(app.includes('loadNear(S.idx); preloadNext();'));
+  assert.ok(!/class="bg" style="background-image:url\('\$\{thumb\}'\)"><img/.test(app), 'old eager markup gone');
+});
+
+const NOW = Date.parse('2026-12-04T10:00:00Z');
+const W = Array.from({ length: 400 }, (_, i) => 'كلمة' + String.fromCharCode(0x0627 + (i % 28)) + String.fromCharCode(0x0627 + (Math.floor(i / 28) % 28)) + String.fromCharCode(0x0627 + ((i * 3) % 28)));
+const T = (i) => [0, 1, 2, 3, 4].map((k) => W[(i * 5 + k) % 400]).join(' ');
+const mk = (id, title, ch, extra = {}) => ({ platform: 'youtube', id, key: 'youtube:' + id, kind: 'video', title, channel: ch, channelId: 'c-' + ch, domain: 'cam', published: new Date(NOW - 864e5).toISOString(), duration: 600, short: false, stats: {}, ...extra });
+
+test('isCorp / arabicish helpers', () => {
+  assert.ok(rank.isCorp({ channel: 'Hikvision Corporate Channel', title: 'Case study' }));
+  assert.ok(rank.isCorp({ channel: 'Dahua Technology', title: 'New camera feature' }));
+  assert.ok(!rank.isCorp({ channel: 'HIK بالعربي', title: 'كيفاش تقنية DarkFighter' }), 'Arabic title from a brand channel is not demoted');
+  assert.ok(!rank.isCorp({ channel: 'Alex Hormozi', title: 'Sales' }));
+  assert.ok(rank.arabicish('كيفاش تخدم') && !rank.arabicish('How to sell') && rank.arabicish('كاميرات Hikvision للمحلات'));
+});
+
+test('first screen: a corporate promo never opens the feed even if it scores best; max 2 per 20; boosts for «why» + Arabic', () => {
+  const items = [mk('corp0', 'Case study: factory', 'Hikvision Corporate Channel', { stats: { views: 1e6 }, curated: true })];
+  for (let i = 1; i <= 5; i++) items.push(mk('corp' + i, 'Hikvision ' + ['alpha','bravo','charlie','delta','echo'][i - 1] + ' ' + ['lens','audio','cloud','night','smart'][i - 1], 'Hikvision Corporate Channel', { domain: 'cam' }));
+  for (let i = 0; i < 30; i++) items.push(mk('ar' + i, 'شرح ' + T(i), 'قناة عربية ' + (i % 9), { domain: i % 2 ? 'cam' : 'biz', why: i < 3 ? 'طبقها على Vortech' : undefined }));
+  const out = rank.rankItems(items, [], { now: NOW, prefs: { priority: {} } });
+  assert.ok(out.length >= 30);
+  assert.ok(!rank.isCorp(out[0]) && !rank.isCorp(out[1]) && !rank.isCorp(out[2]), 'first three are not corporate: ' + out.slice(0, 3).map((x) => x.id));
+  assert.ok(out.slice(0, 20).filter(rank.isCorp).length <= 2, 'at most 2 corporate in the first 20');
+  const explain = out.find((x) => x.id === 'ar0').explain.bonus; assert.strictEqual(explain.why, 8); assert.strictEqual(explain.arabic, 6);
+  assert.strictEqual(out.find((x) => x.id === 'corp3').explain.bonus.corp, -10);
+  // deterministic
+  assert.deepStrictEqual(rank.rankItems(items, [], { now: NOW, prefs: { priority: {} } }).map((x) => x.id), out.map((x) => x.id));
+});
+
+test('no account streaks and identical titles are deduped (best-ranked copy kept)', () => {
+  const items = [];
+  for (let i = 0; i < 8; i++) items.push(mk('a' + i, 'فيديو ' + T(i + 30), 'نفس القناة', { channelId: 'same', domain: ['fin', 'biz', 'ai', 'ecom'][i % 4] }));
+  for (let i = 0; i < 8; i++) items.push(mk('b' + i, 'عنوان ' + T(i + 50), 'قناة ب' + (i % 4), { channelId: 'b' + (i % 4), domain: ['re', 'eng', 'china', 'money'][i % 4] }));
+  items.push(mk('d1', 'سهمك ده حلال؟ فلتر الديون في ١٥ ثانية', 'ثروة', { channelId: 'tharwa', domain: 'fin' }), mk('d2', 'سهمك ده حلال؟ فلتر الديون في ١٥ ثانية!', 'ثروة', { channelId: 'tharwa', domain: 'fin' }));
+  const out = rank.rankItems(items, [], { now: NOW, prefs: { priority: {} } });
+  assert.strictEqual(out.filter((x) => x.title.startsWith('سهمك ده حلال')).length, 1, 'one copy of the duplicate title');
+  let run = 1, maxRun = 1; for (let i = 1; i < Math.min(12, out.length); i++) { run = out[i].channelId === out[i - 1].channelId ? run + 1 : 1; maxRun = Math.max(maxRun, run); }
+  assert.ok(maxRun <= 2, 'max 2 in a row from one account in the first 12, got ' + maxRun);
+});
+
+test('YouTube embed errors 100/101/150 hide that video on this device for 14 days; transient errors do not', () => {
+  assert.ok(app.includes("[100, 101, 150].includes(e && e.data)") && app.includes('markBad(bi.id)'));
+  assert.ok(app.includes("const BAD_KEY = 'rilzat:bad', BAD_TTL = 14 * 864e5;"));
+  assert.ok(app.includes("!(i.platform === 'youtube' && bad[i.id])"));
+  assert.ok(app.includes('onError: (e) =>'));
+});
+
+test('generic «ليش جبتلي هذا؟» sentences are hidden; specific ones stay', () => {
+  const m = app.match(/const GENERIC_REASON = (\/.*\/);/); assert.ok(m, 'GENERIC_REASON present');
+  const re = eval(m[1]); // regex literal from our own source
+  for (const g of ['جديد من حساب تتبعو (الاستثمار)', 'من الحسابات لي تتبعهم (بزنس)', 'مرتبط بأهدافك التجارية (الكاميرات)', 'مرتبط بالمجالات لي تحبها (الصين)']) assert.ok(re.test(g), g);
+  for (const k of ['عجبك من قبل محتوى من X', 'قريب من «abc» لي عجبك', 'مختار ومراجَع، فيه فايدة تطبقها', 'قيمة عالية: شرح عملي ومعمّق (بزنس)']) assert.ok(!re.test(k), k);
+  assert.ok(app.includes('<b>ليش جبتلي هذا؟</b>${reasonTxt(it.reason)}') && app.includes('ليش جبتلي هذا؟${reasonTxt(it.reason)} ·'));
+});

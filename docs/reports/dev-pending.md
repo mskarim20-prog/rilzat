@@ -46,3 +46,10 @@
 - Second cause: native mandatory snap needs >50% drag or a fling; a clear but short swipe (~370px) snapped back to the same video (stalled after 2–3 swipes in the emulator).
 - Fix (dev only): transparent swipe bands (top/bottom) + a cover with a «اضغط باش تتحكم في الفيديو» button on embed cards (tap = interact with the embed, bands still swipe); embed scaled (360×640 virtual) to fit between top bar and info; short-swipe assist (>=40px) that advances exactly one video after the native snap settles; SW/assets v30; test p22-swipe.
 - Not verifiable here: real TikTok player touch behaviour (headless gets the "Watch now" fallback), iOS/WebKit, real GPU fling feel.
+
+## v31 — audit fixes (owner 16:10 «شوف الخلل»; on top of v30 baa061c)
+- Image weight: thumbnails + blurred backgrounds load only for the current card ±3 (loadNear). Local Lighthouse mobile: LCP 13.0→4.1 s, Speed Index 16.6→4.5 s, total 11.7→3.7 MB, ytimg requests 112→8.
+- Ranking: +8 when the item has a real «why» line, +6 for an Arabic title, −10 for brand/corporate channels with a non-Arabic title; corporate never in the first 3 and max 2 in 20; identical titles deduped (best kept). Deterministic.
+- YouTube embed errors 100/101/150 hide that video on the device for 14 days (no embeddability data server-side, so cannot be pre-filtered).
+- Generic «ليش جبتلي هذا؟» sentences are hidden (no LLM); specific ones stay. aria-hidden on the swipe bands.
+- Known: CLS 0.096 in Lighthouse comes from the splash hiding; v30/v31 FCP unchanged.

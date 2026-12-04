@@ -10,7 +10,7 @@ test('feed keeps TikTok-style snapping: y mandatory, full-height slides, stop al
   assert.match(css, /\.slide\{[^}]*height:100dvh;[^}]*scroll-snap-align:start;[^}]*scroll-snap-stop:always/);
 });
 test('embed cards (cross-origin iframe) get swipe bands + cover that keep vertical pan on the feed', () => {
-  assert.match(app, /class="emb"><\/div><div class="swc">[\s\S]*data-act="emb-go"[\s\S]*<div class="swb t"><\/div><div class="swb b"><\/div>/);
+  assert.match(app, /class="emb"><\/div><div class="swc">[\s\S]*data-act="emb-go"[\s\S]*<div class="swb t" aria-hidden="true"><\/div><div class="swb b" aria-hidden="true"><\/div>/);
   assert.match(css, /\.swb\{[^}]*z-index:5;[^}]*touch-action:pan-y/);
   assert.match(css, /\.swc\{[^}]*z-index:5;[^}]*touch-action:pan-y/);
   assert.match(css, /\.slide\.tt-i \.swc\{display:none\}/);
@@ -32,7 +32,7 @@ test('no overlay is left capturing touches on YouTube cards (hold layer keeps pa
   assert.match(css, /\.hold\{[^}]*touch-action:pan-y/);
   const yt = app.match(/\$\{!yt \? '([^']*)' : ''\}/)[1]; assert.ok(yt.includes('swc') && yt.includes('emb'), 'covers only for non-YouTube slides');
 });
-test('version bumped to v30 everywhere', () => {
-  assert.match(rd('sw.js'), /const V = 'rilzat-v30'/); assert.ok(rd('index.html').includes('app.js?v=30') && rd('index.html').includes('app.css?v=30'));
-  assert.ok(app.includes("const APP_V = 'v30'") && app.includes('ريلزات v30'));
+test('version bumped to v31 everywhere', () => {
+  assert.match(rd('sw.js'), /const V = 'rilzat-v31'/); assert.ok(rd('index.html').includes('app.js?v=31') && rd('index.html').includes('app.css?v=31'));
+  assert.ok(app.includes("const APP_V = 'v31'") && app.includes('ريلزات v31'));
 });

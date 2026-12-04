@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v30 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v31 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -55,7 +55,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v30';
+const APP_V = 'v31';
 // سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
 function why(e) {
   if (!e) return 'سبب غير معروف';
@@ -282,7 +282,16 @@ async function loadFeeds(t0 = Date.now(), tries = 4) {
 }
 // فلتر الموضوع (F-31): نضغط على موضوع (من «علاش هذا؟» ولا من خريطة المواضيع) يبقاو غير العناصر لي فيها هاذ الموضوع. للجلسة برك.
 const topicOk = (i) => !S.topic || (i.entities || []).some((e) => e.k === S.topic.k);
-function filtered(tab = S.tab) { return S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i)); }
+// فيديوهات يوتيوب ما تتشغلش مضمّنة (خطأ 100/101/150): نذكروها في الجهاز 14 يوم ونخبّوها من الفيد
+const BAD_KEY = 'rilzat:bad', BAD_TTL = 14 * 864e5;
+function badIds() {
+  try { const o = JSON.parse(localStorage.getItem(BAD_KEY) || '{}'); const now = Date.now(); const out = {}; for (const [k, t] of Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})) if (typeof t === 'number' && now - t < BAD_TTL) out[k] = t; return out; } catch { return {}; }
+}
+function markBad(id) {
+  if (typeof id !== 'string' || !/^[\w-]{6,20}$/.test(id)) return;
+  try { const o = badIds(); o[id] = Date.now(); const ks = Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 80); localStorage.setItem(BAD_KEY, JSON.stringify(Object.fromEntries(ks.map((k) => [k, o[k]])))); } catch {}
+}
+function filtered(tab = S.tab) { const bad = tab === 'videos' ? badIds() : {}; return S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i) && !(i.platform === 'youtube' && bad[i.id])); }
 function setTopic(t) {
   S.topic = t && t.k ? { k: String(t.k).slice(0, 40), label: String(t.label || t.k).slice(0, 60) } : null;
   closeSheet(); updateBadges();
@@ -314,6 +323,10 @@ function hashtags(it) {
   return out;
 }
 
+// جمل عامة ما تفيدش («جديد من حساب تتبعو»…): نخبّيوها بدل ما نعرضوها. الجملة المفصّلة (عجبك من قبل، وضع…) تبقى.
+const GENERIC_REASON = /^(جديد من حساب تتبعو|من الحسابات لي تتبعهم|مرتبط بأهدافك التجارية|مرتبط بالمجالات لي تحبها)/;
+const reasonTxt = (r) => (r && !GENERIC_REASON.test(String(r)) ? ' ' + esc(r) : '');
+
 // ---------- الفيد ----------
 function slideHTML(it, i) {
   const yt = it.platform === 'youtube'; const st = it.stats || {};
@@ -324,8 +337,8 @@ function slideHTML(it, i) {
   const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
   const ar = capMode(it) === 'ar';
   return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
-  ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
-  ${!yt ? '<div class="emb"></div><div class="swc"><button class="pill swc-go" data-act="emb-go" aria-label="فعّل لمس الفيديو">▶ اضغط باش تتحكم في الفيديو</button><span class="swc-hint">اسحب للفيديو الجاي</span></div><div class="swb t"></div><div class="swb b"></div>' : ''}
+  ${thumb ? `<div class="bg" ${i < 4 ? `style="background-image:url('${thumb}')"` : ''}></div><img class="thumb" decoding="async" ${i < 4 ? `src="${thumb}"` : `data-src="${thumb}"`} data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
+  ${!yt ? '<div class="emb"></div><div class="swc"><button class="pill swc-go" data-act="emb-go" aria-label="فعّل لمس الفيديو">▶ اضغط باش تتحكم في الفيديو</button><span class="swc-hint">اسحب للفيديو الجاي</span></div><div class="swb t" aria-hidden="true"></div><div class="swb b" aria-hidden="true"></div>' : ''}
   <div class="shade t"></div><div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
   <div class="bigplay">${ICON.play}</div>
@@ -344,7 +357,7 @@ function slideHTML(it, i) {
     <div class="tags" dir="auto">${hashtags(it).map(esc).join(' ')}</div>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
     ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
-    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button>${it.value ? `<span class="vchip v-${esc(it.value.grade)}" aria-label="قيمة المحتوى ${+it.value.score} من 100">قيمة ${+it.value.score}</span>` : ''}</div>
+    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b>${reasonTxt(it.reason)}</button>${it.value ? `<span class="vchip v-${esc(it.value.grade)}" aria-label="قيمة المحتوى ${+it.value.score} من 100">قيمة ${+it.value.score}</span>` : ''}</div>
     <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}${it.verifiedBy === 'bot' ? ' · 🤖 اختارها البوت' : ''}</span>` : ''}</div>
   </div>
   ${yt ? `<div class="ctrl">
@@ -364,7 +377,7 @@ function renderFeed(keepIdx = false) {
   setVH();
   const target = keepIdx ? Math.min(S.idx, S.list.length - 1) : 0;
   S.idx = -1; S.active = null;
-  feed.scrollTop = target * feed.clientHeight;
+  feed.scrollTop = target * feed.clientHeight; loadNear(target);
   requestAnimationFrame(() => activate(target));
 }
 // نحدّث الفيديوهات الجاية بعد التصويت بلا ما نمسّو لي فات
@@ -381,7 +394,7 @@ async function refreshUpcoming() {
     const box = $('#slides');
     $$('.slide', box).forEach((el) => { if (+el.dataset.i > S.idx) el.remove(); });
     box.insertAdjacentHTML('beforeend', tail.map((it, j) => slideHTML(it, S.idx + 1 + j)).join(''));
-    preloadNext();
+    loadNear(S.idx); preloadNext();
   } catch {}
 }
 function setVH() { const h = $('#feed').clientHeight || innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); }
@@ -390,10 +403,20 @@ addEventListener('resize', () => { setVH(); if (S.active && S.idx >= 0) placeWra
 // السلايد النشطة: نحسبوها من السكرول
 let scT = null;
 $('#feed').addEventListener('scroll', () => {
+  { const f = $('#feed'); loadNear(Math.round(f.scrollTop / (f.clientHeight || 1))); }
   clearTimeout(scT);
   scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i); }, 90);
 }, { passive: true });
 const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
+// v31: الصور (الخلفية المشوّشة + المصغّرة) تتحمّل غير للبطاقة الحالية ±3؛ قبل كانت 128 صورة (≈9MB) تتحمّل مرة وحدة
+function loadNear(c) {
+  if (!(c >= 0)) return;
+  for (let i = Math.max(0, c - 3); i <= c + 3; i++) {
+    const el = slideEl(i); const im = el && $('img.thumb[data-src]', el); if (!im) continue;
+    const u = im.dataset.src; im.removeAttribute('data-src'); im.src = u;
+    const bg = $('.bg', el); if (bg) bg.style.backgroundImage = `url("${u}")`;
+  }
+}
 function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i >= S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
 
 // v30: بطاقات TikTok/Instagram فيها iframe من دومين آخر: اللمسة فوقو ما توصلش للفيد (السحب ما يبدّلش الفيديو).
@@ -452,7 +475,7 @@ async function getPlayers() {
       P.p = new YT.Player(`yt${n}`, {
         host: 'https://www.youtube.com', width: '100%', height: '100%',
         playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, iv_load_policy: 3, disablekb: 1, hl: 'ar', cc_lang_pref: 'ar', cc_load_policy: 1, origin: location.origin },
-        events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: () => { if (P === S.active) { toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
+        events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: (e) => { if (P === S.active) { if ([100, 101, 150].includes(e && e.data)) { const bi = S.list[S.idx]; if (bi && bi.platform === 'youtube') markBad(bi.id); } toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
       });
     });
     S.players = [await mk(0), await mk(1)];
@@ -472,7 +495,7 @@ async function activate(i) {
   if (S.tab !== 'videos' || i < 0 || i >= S.list.length || i === S.idx) return;
   watchEnd();
   const prevEl = slideEl(S.idx); if (prevEl) { prevEl.classList.remove('playing', 'paused'); const e = $('.emb', prevEl); if (e) e.innerHTML = ''; }
-  S.idx = i; const it = S.list[i]; const el = slideEl(i);
+  S.idx = i; const it = S.list[i]; const el = slideEl(i); loadNear(i);
   clearInterval(S.timers.stats); clearInterval(S.timers.prog);
   if (it.platform !== 'youtube') {
     pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.active = null;
@@ -1125,7 +1148,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v30</p>`, 'settings');
+    <p class="note">ريلزات v31</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
@@ -1136,7 +1159,7 @@ function newsCard(it) {
     <a class="ntitle" dir="auto" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
     ${it.why ? `<div class="nwhy">علاش يهمك: ${esc(it.why)}</div>` : ''}
-    <div class="nreason">ليش جبتلي هذا؟ ${esc(it.reason || '')} · ${esc(algiers(it.published))} (الجزائر)${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
+    <div class="nreason">ليش جبتلي هذا؟${reasonTxt(it.reason)} · ${esc(algiers(it.published))} (الجزائر)${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
     <div class="nrow">
       <button class="pill like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}">${ICON.like} عجبني</button>
       <button class="pill dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}">${ICON.dislike} ماعجبنيش</button>
