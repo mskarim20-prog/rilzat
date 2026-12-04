@@ -68,3 +68,16 @@ test('generic «ليش جبتلي هذا؟» sentences are hidden; specific ones
   for (const k of ['عجبك من قبل محتوى من X', 'قريب من «abc» لي عجبك', 'مختار ومراجَع، فيه فايدة تطبقها', 'قيمة عالية: شرح عملي ومعمّق (بزنس)']) assert.ok(!re.test(k), k);
   assert.ok(app.includes('<b>ليش جبتلي هذا؟</b>${reasonTxt(it.reason)}') && app.includes('ليش جبتلي هذا؟${reasonTxt(it.reason)} ·'));
 });
+
+test('isCorp covers more brand channels, Arabic names, mixed-case suffixes and the corp flag (issue #39)', () => {
+  assert.ok(rank.isCorp({ channel: 'Ajax Systems', title: 'New hub' }));
+  assert.ok(rank.isCorp({ channel: 'HikvisionMENA', title: 'Product launch' }));
+  assert.ok(rank.isCorp({ channel: 'Reolink', title: 'Argus 4 review' }));
+  assert.ok(rank.isCorp({ channel: 'داهوا', title: 'New NVR' }));
+  assert.ok(rank.isCorp({ channel: 'Some Brand', corp: true, title: 'Promo' }));
+  assert.ok(!rank.isCorp({ channel: 'Some Brand', corp: true, title: 'عرض خاص على الكاميرات' }), 'Arabic title is never demoted');
+  assert.ok(!rank.isCorp({ channel: 'Axis of Evil Podcast', title: 'Episode 2' }), 'no bare "axis" false positive');
+  assert.ok(!rank.isCorp({ channel: 'Tapology Show', title: 'Fights' }) && !rank.isCorp({ channel: 'Simoun TV', title: 'x' }), 'short brand names need a word boundary');
+  assert.ok(!rank.isCorp({ channel: 'Hikmet Academy', title: 'Sales' }), 'no loose prefix false positive');
+  assert.ok(!rank.isCorp({ channel: 'Alex Hormozi', title: 'Sales' }));
+});
