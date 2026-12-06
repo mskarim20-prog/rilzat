@@ -319,8 +319,72 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-05T07:21:14Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7715879996874689844",
+   "url": "https://www.tiktok.com/@flexdz.ecommerce/video/7715879996874689844",
+   "account": "@flexdz.ecommerce",
+   "author": "Flex eCommerce",
+   "domain": "ecom",
+   "title": "ربط البيكسل بطريقة صحيحة + نصائح لتفادي خلط الإعلانات في Meta",
+   "why": "إذا البيكسل مربوط غلط، فايسبوك يخلط الإعلانات وتضيع الميزانية. شوفو قبل الكامبانيا الجاية تاع Vortech وشيكي الربط تاعك.",
+   "published": "2026-12-05T17:55:06Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-06T07:19:47Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7715015709247425812",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7715015709247425812",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "كيف تستعمل Couple في محادثاتك اليومية (A couple of days)",
+   "why": "كلمة صغيرة تستعملها بزاف مع الموردين: «I need a couple of days» بدل «2 days». جربها في أول رسالة تبعثها بالإنجليزية.",
+   "published": "2026-12-03T10:01:13Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-06T07:19:47Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7712437851270630664",
+   "url": "https://www.tiktok.com/@ai_lab30/video/7712437851270630664",
+   "account": "@ai_lab30",
+   "author": "عبدالله الكندي|Ai &Automation",
+   "domain": "ai",
+   "title": "HeyGen Avatar 6 والأفاتار الشخصي مجانا في Google Vids",
+   "why": "تصور روحك 30 ثانية وتولي عندك نسخة رقمية تهدر بصوتك. جربها في Google Vids المجاني لفيديو شرح منتوج واحد تاع Vortech قبل ما تخلص على أي أداة.",
+   "published": "2026-11-26T11:17:49Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-06T07:19:47Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7715003936649858311",
+   "url": "https://www.tiktok.com/@musliminvesting/video/7715003936649858311",
+   "account": "@musliminvesting",
+   "author": "Muhammad Lambat",
+   "domain": "money",
+   "title": "قاعدة الاستثمار للأولاد من النهار الأول: 10$ في الأسبوع وتزيد كل عام",
+   "why": "قاعدة بسيطة: مبلغ صغير ثابت كل أسبوع باسم الولد، ويزيد شوية كل عام. نفس الفكرة تقدر تطبقها بالدينار في ادخار حلال للأولاد. تعلم، ماشي توصية.",
+   "published": "2026-12-03T09:15:32Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-06T07:19:47Z"
+   }
   }
  ],
- "updatedAt": "2026-12-05T07:21:14Z",
+ "updatedAt": "2026-12-06T07:19:47Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
