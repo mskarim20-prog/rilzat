@@ -383,8 +383,56 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-06T07:19:47Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716175241105476884",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7716175241105476884",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "كيف تستخدم LESS بمختلف معانيها في الإنجليزية؟",
+   "why": "كلمة صغيرة تخدمها بزاف في الخدمة: «less expensive»، «less time». جرب تكتب بيها جملة على Vortech، كيما «less wiring, faster install».",
+   "published": "2026-12-06T13:00:47Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-07T07:18:32Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7715752094904405268",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7715752094904405268",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "كيف تستخدم EVER بمختلف معانيها في الإنجليزية؟",
+   "why": "EVER تجي بزاف في الهدرة مع الموردين: «have you ever...»، «best price ever». دقيقة وحدة تفهم استعمالاتها وتولي تفهم المحادثة خير.",
+   "published": "2026-12-05T09:38:46Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-07T07:18:32Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7714043318824471829",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7714043318824471829",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "ecom",
+   "title": "المنتج الرابح… صاحبنا بدا واليوم جاتو أول طلبية مؤكّدة، وعندو نصيحة",
+   "why": "تجربة تاجر جزائري من الافتتاح حتى أول طلبية مؤكدة، وفي اللخر نصيحة. اسمع النصيحة وقارنها بكيفاش تأكد طلبيات COD تاع Vortech.",
+   "published": "2026-11-30T19:07:51Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-07T07:18:32Z"
+   }
   }
  ],
- "updatedAt": "2026-12-06T07:19:47Z",
+ "updatedAt": "2026-12-07T07:18:32Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
