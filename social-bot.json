@@ -479,8 +479,88 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-08T07:20:50Z"
    }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgqGzHCqMWF",
+   "url": "https://www.instagram.com/reel/DgqGzHCqMWF/",
+   "account": "@websiteartificer",
+   "author": "Website Artificer",
+   "domain": "ai",
+   "title": "How to Set Up Your ChatGPT Dot in 3 Steps",
+   "why": "خطوات إعداد «dot» في ChatGPT وربطو بالإيميل والكاليندر وGoogle Drive، من الوصف نفسو.",
+   "published": "2026-12-07T18:47:14Z",
+   "verified": true,
+   "verified_at": "2026-12-08T17:42:21Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-08T17:42:21Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgalA4TB4Me",
+   "url": "https://www.instagram.com/reel/DgalA4TB4Me/",
+   "account": "@ktap_ai",
+   "author": "K-TAP",
+   "domain": "ai",
+   "title": "Most people never touch the ChatGPT model picker",
+   "why": "تفهم كيفاش تختار مستوى التفكير في ChatGPT: سريع للأسئلة العادية وأعلى للمهام الصعبة.",
+   "published": "2026-12-01T18:03:45Z",
+   "verified": true,
+   "verified_at": "2026-12-08T17:42:21Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-08T17:42:21Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgPVkYaPQRw",
+   "url": "https://www.instagram.com/reel/DgPVkYaPQRw/",
+   "account": "@ilearnfrench",
+   "author": "Yasmine Lesire • Rebel French Teacher",
+   "domain": "eng",
+   "title": "Why new words disappear in a real conversation",
+   "why": "سبب نسيان الكلمات الجديدة وقت الكلام: الدماغ يصنّفها بالكتابة (spelling) من الوصف.",
+   "published": "2026-11-27T09:16:51Z",
+   "verified": true,
+   "verified_at": "2026-12-08T17:42:21Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-08T17:42:21Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "2117959185510783",
+   "url": "https://www.facebook.com/reel/2117959185510783",
+   "account": "أيمن الشرقاوي",
+   "author": "أيمن الشرقاوي",
+   "domain": "fin",
+   "title": "قبل جلسة الثلاثاء 8 ديسمبر: ملخص مؤشرات البورصة المصرية",
+   "why": "ملخص يومي لمؤشرات البورصة المصرية، فيه مؤشر الشريعة. معلومة للمتابعة، ماشي نصيحة استثمار.",
+   "published": "2026-12-08T07:33:16Z",
+   "verified": true,
+   "verified_at": "2026-12-08T17:42:21Z",
+   "duration": 202.966,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-08T17:42:21Z"
+   }
   }
  ],
- "updatedAt": "2026-12-08T07:20:50Z",
+ "updatedAt": "2026-12-08T17:42:21Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
