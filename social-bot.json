@@ -431,8 +431,56 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-07T07:18:32Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716684339332795669",
+   "url": "https://www.tiktok.com/@alburaqgroup/video/7716684339332795669",
+   "account": "@alburaqgroup",
+   "author": "القبطان في الصين 🇨🇳",
+   "domain": "china",
+   "title": "هل موقع علي بابا نصّاب؟ الاستيراد يحتاج خبرة وحذر",
+   "why": "علي بابا فيه مصانع وموردين ووسطاء، والمورد لي كاين فيه ماشي ديما موثوق. قبل ما تحوّل الدراهم لمورد جديد تاع Vortech، تحقق منو مليح.",
+   "published": "2026-12-07T21:56:21Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-08T07:20:50Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716481829183753480",
+   "url": "https://www.tiktok.com/@musliminvesting/video/7716481829183753480",
+   "account": "@musliminvesting",
+   "author": "Muhammad Lambat",
+   "domain": "re",
+   "title": "الدار لي تشرات رخيصة وتباعت غالية: واش ما يحكوش عليه",
+   "why": "يحسب المصاريف لي ما يذكروهاش: الضرائب، التأمين، الصيانة، مصاريف البيع. قبل ما تحسب ربح أي عقار، زيد هذو الكل في الحساب.",
+   "published": "2026-12-07T08:50:31Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-08T07:20:50Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7712948508046773524",
+   "url": "https://www.tiktok.com/@almasrfie/video/7712948508046773524",
+   "account": "@almasrfie",
+   "author": "Almasrfie المصرفي (محمد رجب )",
+   "domain": "money",
+   "title": "تحذير: كاين لي ينتحل شخصية المصرفي ويتواصل مع المتابعين",
+   "why": "نصب بانتحال الشخصية يكثر في الاستثمار. القاعدة: حتى واحد ما يطلب منك دراهم في الخاص باسم صفحة معروفة، تحقق من الحساب الرسمي.",
+   "published": "2026-11-27T20:19:25Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-08T07:20:50Z"
+   }
   }
  ],
- "updatedAt": "2026-12-07T07:18:32Z",
+ "updatedAt": "2026-12-08T07:20:50Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
