@@ -325,7 +325,7 @@ function feed(tab, domain, personal, owner) {
   const sigs = personal ? signals.items : [];
   const pr = personal ? prefs : { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
   const ranked = rank.rankItems(items, votes, { now: Date.now(), signals: sigs, prefs: pr, trust: owner ? D.trustMap(udomains) : {}, listedChannels: listed, pausedDomains: domain && domain !== 'all' ? [] : paused, newDomains: personal ? udomains.list.filter((d) => d.code.startsWith('u_') && Date.now() - Date.parse(d.createdAt) < 7 * 864e5).map((d) => d.code) : [] });
-  return tab === 'news' ? ranked : FR.freshOrder(ranked).map((x) => ({ ...x, cid: FR.canonId(x) }));
+  return tab === 'news' ? ranked : FR.interleaveReels(FR.freshOrder(ranked)).map((x) => ({ ...x, cid: FR.canonId(x) }));
 }
 // المفتاح (platform:id أو platform:url) → أجزاء باش canonId يفهمو
 const keyParts = (k) => { const i = String(k).indexOf(':'); const p = i > 0 ? k.slice(0, i) : ''; const rest = i > 0 ? k.slice(i + 1) : ''; return p === 'youtube' ? { platform: p, id: rest } : { platform: p, url: rest }; };
