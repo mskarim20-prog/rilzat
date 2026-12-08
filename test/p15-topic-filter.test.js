@@ -7,7 +7,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8')
 function load() {
   const a = app.indexOf('const topicOk'), b = app.indexOf('function setTopic');
   assert.ok(a > 0 && b > a, 'filter code present');
-  const ctx = { S: { domain: 'all', topic: null, tab: 'videos', items: { videos: [
+  const ctx = { isSeen: () => false, badIds: () => ({}), S: { domain: 'all', topic: null, tab: 'videos', items: { videos: [
     { key: 'v1', domain: 'cam', entities: [{ k: 'cctv', label: 'كاميرات' }, { k: 'china', label: 'الصين' }] },
     { key: 'v2', domain: 'cam', entities: [{ k: 'alarm', label: 'إنذار' }] },
     { key: 'v3', domain: 'biz', entities: [{ k: 'china', label: 'الصين' }] },

@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v29 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v35 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -33,8 +33,7 @@ const chanUrl = (it) => it.platform === 'youtube' && it.channelId ? `https://www
 const isNew = (it) => S.since != null && ts(it.published) > S.since;
 const hue = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
 
-// الخط من قوقل: نزيدوه من هنا بعد ما تبان الشاشة. إذا كان بطيء ولا محجوب (شبكات في الجزائر) كان يبقى التيليفون شاشة بيضا قبل ما يبان حتى شي
-(() => { try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap'; document.head.appendChild(l); } catch {} })();
+// v34: بلا خط من قوقل (Cairo كان ~85KB + طلبين لدومين آخر). نستعملو خطوط التيليفون العربية (CSS --f) باش الشاشة الأولى تبان فورا
 
 // أي خطأ JS كي شاشة البداية مازالت: نوريو الخطأ وزر «إصلاح» (يمسح نسخة الفيد والكاش ويعاود) بدل ما تبقى الشاشة تدور للأبد
 function splashFail(err) {
@@ -55,7 +54,10 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v29';
+const APP_V = 'v35';
+// v32: تنبيه واضح كي يطيح النت ويرجع (الفيد المحفوظ يبقى يخدم)
+window.addEventListener('offline', () => { try { toast('ما كاينش نت. تشوف النسخة المحفوظة'); } catch {} });
+window.addEventListener('online', () => { try { toast('رجع النت ✓'); } catch {} });
 // سبب الخطأ بالتفصيل في شاشة البداية: باش التصويرة تقولنا واش صرا بالضبط
 function why(e) {
   if (!e) return 'سبب غير معروف';
@@ -141,7 +143,43 @@ function signal(type, it, extra = {}) {
   fetch('/api/signal', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key: it.key, type, ...extra }) })
     .then((r) => { if (r.ok) S.sigOk = (S.sigOk || 0) + 1; else if (r.status === 403) { S.sigOff = true; if (S.meta) S.meta.authed = false; } }).catch(() => {});
 }
-function watchStart(it) { S.watch = { it, ms: 0, last: null, done: false, maxPct: 0, seen: LS.get('rilzat:seen', {}) }; }
+// ---------- v35: «شفتو» ما يرجعش ----------
+// معرّف الفيديو الأصلي: نفس دالة السيرفر (lib/fresh.js canonId) باش رابطين/مصدرين لنفس الفيديو يكونو واحد
+function cidOf(it) {
+  if (!it) return ''; if (it.cid) return it.cid;
+  const p = String(it.platform || ''), u = String(it.url || ''), id = String(it.id || ''); let m;
+  if (p === 'youtube') { let v = /^[\w-]{6,20}$/.test(id) ? id : ''; if (!v) { m = (u || id).match(/(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([\w-]{6,20})/); v = m ? m[1] : ''; } return v ? 'youtube:' + v : String(it.key || ''); }
+  if (p === 'tiktok') { m = (u || id).match(/\/video\/(\d{8,25})/) || (/^\d{8,25}$/.test(id) ? [0, id] : null); return m ? 'tiktok:' + m[1] : String(it.key || ''); }
+  if (p === 'instagram') { m = (u || id).match(/instagram\.com\/(?:p|reel|reels|tv)\/([\w-]{5,40})/) || (/^[\w-]{5,40}$/.test(id) ? [0, id] : null); return m ? 'instagram:' + m[1] : String(it.key || ''); }
+  if (p === 'facebook') { m = (u || id).match(/(?:\/reel\/|\/videos\/(?:[\w.-]+\/)?|[?&]v=)(\d{6,25})/) || (/^\d{6,25}$/.test(id) ? [0, id] : null); return m ? 'facebook:' + m[1] : String(it.key || ''); }
+  return String(it.key || '');
+}
+// مخزن مضغوط في الجهاز: { معرّف: رقم اليوم }؛ سقف 2000 و45 يوم (الفيديوهات الأقدم ما بقاتش في الفيد). يبقى بعد إعادة التشغيل
+const SEEN2_KEY = 'rilzat:seen2', SEEN2_MAX = 2000, SEEN2_DAYS = 45, SEEN_MS = 2000;
+const dayNo = () => Math.floor(Date.now() / 864e5);
+function loadSeen2() {
+  const o = plainObj(LS.get(SEEN2_KEY, {})); const m = new Map(); const min = dayNo() - SEEN2_DAYS;
+  for (const [k, d] of Object.entries(o)) if (typeof k === 'string' && k.length <= 200 && Number.isFinite(d) && d >= min) m.set(k, d);
+  return m;
+}
+const SEEN2 = loadSeen2();
+let seenT = null;
+function saveSeen2() {
+  clearTimeout(seenT); seenT = null;
+  let es = [...SEEN2.entries()]; if (es.length > SEEN2_MAX) { es.sort((a, b) => b[1] - a[1]); es = es.slice(0, SEEN2_MAX); SEEN2.clear(); es.forEach(([k, d]) => SEEN2.set(k, d)); }
+  LS.set(SEEN2_KEY, Object.fromEntries(es));
+}
+const isSeen = (it) => SEEN2.has(cidOf(it));
+function markSeen(it) {
+  if (!it || it.kind === 'news') return false; const c = cidOf(it); if (!c) return false;
+  const fresh = !SEEN2.has(c); SEEN2.set(c, dayNo());
+  if (S.watch && S.watch.it === it) S.watch.seen = true;
+  if (fresh && !seenT) seenT = setTimeout(saveSeen2, 400);
+  return fresh;
+}
+addEventListener('pagehide', () => { if (seenT) saveSeen2(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && seenT) saveSeen2(); });
+function watchStart(it) { S.watch = { it, ms: 0, last: null, done: false, maxPct: 0, seen: LS.get('rilzat:seen', {}) }; clearTimeout(S.timers.seen); S.timers.seen = setTimeout(() => { if (S.watch && S.watch.it === it && !document.hidden) markSeen(it); }, SEEN_MS); }
 function watchTick(playing, cur, dur) {
   const w = S.watch; if (!w) return; const now = performance.now();
   if (playing && w.last != null) w.ms += Math.min(1000, now - w.last);
@@ -162,17 +200,19 @@ function wasteCheck(it, ms) {
   el.querySelector('[data-act=waste-go]').focus({ preventScroll: true });
 }
 function wasteClose() { document.querySelector('.waste')?.remove(); const f = S._wasteFocus; S._wasteFocus = null; if (f && f.focus && document.contains(f)) f.focus({ preventScroll: true }); }
-function watchEnd() {
-  const w = S.watch; if (!w) return; S.watch = null;
+function watchEnd(swiped = false) {
+  const w = S.watch; if (!w) return; S.watch = null; clearTimeout(S.timers.seen);
   try { wasteCheck(w.it, w.ms); } catch {}
+  if (swiped) markSeen(w.it); // سحب لفيديو آخر = فاتو
+  const seen = !!(w.seen || swiped);
   if (w.done) return;
-  if (w.ms < 3000) signal('skip', w.it, { ms: Math.round(w.ms) });
-  else signal('watch', w.it, { ms: Math.round(w.ms), pct: +w.maxPct.toFixed(3) });
+  if (w.ms < 3000) signal('skip', w.it, { ms: Math.round(w.ms), ...(seen ? { seen: true } : {}) });
+  else signal('watch', w.it, { ms: Math.round(w.ms), pct: +w.maxPct.toFixed(3), seen: true });
 }
 function markComplete() {
   const w = S.watch; if (!w || w.done) return; w.done = true;
   const seen = LS.get('rilzat:seen', {}); const again = seen[w.it.key];
-  signal(again ? 'rewatch' : 'complete', w.it, { ms: Math.round(w.ms), pct: 1 });
+  markSeen(w.it); signal(again ? 'rewatch' : 'complete', w.it, { ms: Math.round(w.ms), pct: 1, seen: true });
   seen[w.it.key] = Date.now(); const ks = Object.keys(seen); if (ks.length > 600) delete seen[ks[0]]; LS.set('rilzat:seen', seen);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseActive(); } });
@@ -188,14 +228,12 @@ async function boot() {
   ytApi();
   const snap = loadSnap(); // آخر فيد ناجح محفوظ في الجهاز: كي السيرفر راقد (Render المجاني) نبانو الفيد القديم فورا ونجددو كي يفيق
   const metaP = fetchMeta(t0); metaP.catch(() => {});
-  let first;
-  if (snap) first = await Promise.race([metaP.then((m) => ({ m }), (e) => ({ e })), new Promise((r) => setTimeout(() => r(null), SNAP_WAIT_MS))]);
-  else first = await metaP.then((m) => ({ m }), (e) => ({ e }));
-  if (first === null) { // السيرفر ما جاوبش في SNAP_WAIT_MS: نبانو الفيد المحفوظ. إذا كان تالف نمسحوه ونستنو السيرفر عادي
-    if (paintSnap(snap)) { clearInterval(tick); return refreshAfterSnap(metaP); }
+  // v34 (stale-while-revalidate): كاين فيد محفوظ؟ نرسموه فورا بلا ما نستنو السيرفر، ونجددو في الخلفية. إذا كان تالف نمسحوه ونستنو السيرفر عادي
+  if (snap) {
+    if (paintSnap(snap, metaP)) { clearInterval(tick); return refreshAfterSnap(metaP); }
     clearSnap(); S.meta = null; S.items.videos = []; S.items.news = [];
-    first = await metaP.then((m) => ({ m }), (e) => ({ e }));
   }
+  const first = await metaP.then((m) => ({ m }), (e) => ({ e }));
   if (first.e) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = why(first.e) + ' · ' + APP_V; rb.classList.remove('hidden'); return; }
   S.meta = first.m;
   S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
@@ -216,7 +254,8 @@ const snapMode = () => (S.meta && S.meta.authed ? 'session' : storedKey() ? 'key
 function saveSnap() {
   try {
     if (!S.meta || !Array.isArray(S.meta.domains) || !S.items.videos.length) return;
-    const j = JSON.stringify({ ts: Date.now(), mode: snapMode(), meta: S.meta, videos: S.items.videos, news: S.items.news });
+    const vids = S.items.videos.filter((x) => !isSeen(x)); if (!vids.length) { localStorage.removeItem(SNAP_KEY); return; } // v35: المشوفين ما يتحفظوش في الفيد المحفوظ
+    const j = JSON.stringify({ ts: Date.now(), mode: snapMode(), meta: S.meta, videos: vids, news: S.items.news });
     if (j.length <= SNAP_MAX_CHARS) localStorage.setItem(SNAP_KEY, j); else localStorage.removeItem(SNAP_KEY);
   } catch {}
 }
@@ -226,6 +265,7 @@ function loadSnap(now = Date.now()) {
   if (!o || typeof o !== 'object' || !o.meta || !Array.isArray(o.meta.domains) || !Array.isArray(o.videos) || !o.videos.length || !Array.isArray(o.news)) return null;
   if (!(now - o.ts < SNAP_MAX_AGE) || o.ts > now + 6e4) return null; // قديم بزاف ولا تاريخ مستقبلي
   if (o.mode === 'key' && !storedKey()) return null; // حذفنا المفتاح من الجهاز: ما نبانوش فيد خاص قديم
+  o.videos = o.videos.filter((x) => !isSeen(x)); if (!o.videos.length) return null; // v35: نسخة قديمة فيها مشوفين: نشيلوهم، وإذا ما بقا والو نستنو السيرفر
   return o;
 }
 async function fetchMeta(t0) {
@@ -235,7 +275,7 @@ async function fetchMeta(t0) {
     catch (e) { if (Date.now() - t0 > 100000) throw e; await new Promise((r) => setTimeout(r, wait)); wait = Math.min(6000, wait * 1.5); }
   }
 }
-function paintSnap(snap) {
+function paintSnap(snap, metaP) {
   try {
     S.meta = snap.meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
     S.items.videos = snap.videos; S.items.news = snap.news;
@@ -243,7 +283,9 @@ function paintSnap(snap) {
     renderAll();
   } catch (e) { return false; }
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
-  toast('السيرفر قاعد يفيق، هذا الفيد من آخر مرة. يتجدد وحدو');
+  // التنبيه غير إذا السيرفر ما جاوبش في SNAP_WAIT_MS (راقد في Render المجاني)؛ السيرفر الصاحي ما يزعجش المستعمل
+  let done = false; if (metaP) metaP.then(() => { done = true; }, () => {});
+  setTimeout(() => { if (!done) toast('السيرفر قاعد يفيق، هذا الفيد من آخر مرة. يتجدد وحدو'); }, SNAP_WAIT_MS);
   return true;
 }
 async function refreshAfterSnap(metaP) {
@@ -253,10 +295,14 @@ async function refreshAfterSnap(metaP) {
   try { await loadFeeds(Date.now()); } catch { S.items.videos = old.videos; S.items.news = old.news; toast('السيرفر فاق بصح ما جاش الفيد الجديد، هذا القديم'); return; }
   pullSaved();
   const untouched = S.idx <= 0 && !S.sheet && (!S.watch || S.watch.ms < 2000);
+  if (untouched && S.tab === 'videos' && S.idx === 0 && filtered('videos')[0] && S.list[0] && filtered('videos')[0].key === S.list[0].key) { replaceTail(filtered('videos').slice(1)); saveSnap(); return; } // نفس الفيديو الأول: ما نقطعوش التشغيل
   if (untouched) { renderAll(); saveSnap(); toast('تحدّث الفيد'); return; }
   // المستعمل بدا يتفرج: ما نقطعوش عليه. العناصر القديمة نخليوها في آخر القائمة باش التصويت يلقاها، والجديد يبان في الفتحة الجاية
+  // v35: لي في القائمة دركا (باش التصويت يلقاه) برك نخلّيوه؛ ما نرجعوش فيديوهات قديمة شالها السيرفر (فلاتر)
+  const ks = new Set(S.items.videos.map((x) => x.key)); const inList = new Set(S.list.map((x) => x.key)); S.items.videos = S.items.videos.concat(old.videos.filter((x) => !ks.has(x.key) && inList.has(x.key)));
   saveSnap();
-  const ks = new Set(S.items.videos.map((x) => x.key)); S.items.videos = S.items.videos.concat(old.videos.filter((x) => !ks.has(x.key)));
+  if (S.tab === 'videos' && S.idx >= 0 && S.list[S.idx]) { const cur = S.list[S.idx].key; replaceTail(filtered('videos').filter((x) => x.key !== cur)); updateEnd(); toast('جاو فيديوهات جداد، تبان بعد هذا'); return; }
+  if (S.tab === 'videos' && S._end) { renderAll(); return; }
   toast('الفيد تحدّث، يبان في الفتحة الجاية');
 }
 
@@ -282,7 +328,17 @@ async function loadFeeds(t0 = Date.now(), tries = 4) {
 }
 // فلتر الموضوع (F-31): نضغط على موضوع (من «علاش هذا؟» ولا من خريطة المواضيع) يبقاو غير العناصر لي فيها هاذ الموضوع. للجلسة برك.
 const topicOk = (i) => !S.topic || (i.entities || []).some((e) => e.k === S.topic.k);
-function filtered(tab = S.tab) { return S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i)); }
+// فيديوهات يوتيوب ما تتشغلش مضمّنة (خطأ 100/101/150): نذكروها في الجهاز 14 يوم ونخبّوها من الفيد
+const BAD_KEY = 'rilzat:bad', BAD_TTL = 14 * 864e5;
+function badIds() {
+  try { const o = JSON.parse(localStorage.getItem(BAD_KEY) || '{}'); const now = Date.now(); const out = {}; for (const [k, t] of Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})) if (typeof t === 'number' && now - t < BAD_TTL) out[k] = t; return out; } catch { return {}; }
+}
+function markBad(id) {
+  if (typeof id !== 'string' || !/^[\w-]{6,20}$/.test(id)) return;
+  try { const o = badIds(); o[id] = Date.now(); const ks = Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 80); localStorage.setItem(BAD_KEY, JSON.stringify(Object.fromEntries(ks.map((k) => [k, o[k]])))); } catch {}
+}
+// v35: الفيديوهات لي شافها المستعمل ما ترجعش (إلا لي فتحها بيدو من المحفوظات: S.pin). ignoreSeen: باش نعرفو واش القائمة خاوية «كلشي مشوف» ولا «ما كاينش»
+function filtered(tab = S.tab, ignoreSeen = false) { const bad = tab === 'videos' ? badIds() : {}; return S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i) && !(i.platform === 'youtube' && bad[i.id]) && (tab !== 'videos' || ignoreSeen || i.key === S.pin || !isSeen(i))); }
 function setTopic(t) {
   S.topic = t && t.k ? { k: String(t.k).slice(0, 40), label: String(t.label || t.k).slice(0, 60) } : null;
   closeSheet(); updateBadges();
@@ -314,6 +370,10 @@ function hashtags(it) {
   return out;
 }
 
+// جمل عامة ما تفيدش («جديد من حساب تتبعو»…): نخبّيوها بدل ما نعرضوها. الجملة المفصّلة (عجبك من قبل، وضع…) تبقى.
+const GENERIC_REASON = /^(جديد من حساب تتبعو|من الحسابات لي تتبعهم|مرتبط بأهدافك التجارية|مرتبط بالمجالات لي تحبها)/;
+const reasonTxt = (r) => (r && !GENERIC_REASON.test(String(r)) ? ' ' + esc(r) : '');
+
 // ---------- الفيد ----------
 function slideHTML(it, i) {
   const yt = it.platform === 'youtube'; const st = it.stats || {};
@@ -323,29 +383,28 @@ function slideHTML(it, i) {
   const saved = S.saved.some((x) => x.key === it.key);
   const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
   const ar = capMode(it) === 'ar';
-  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}">
-  ${thumb ? `<div class="bg" style="background-image:url('${thumb}')"></div><img class="thumb" ${i < 3 ? '' : 'loading="lazy"'} decoding="async" src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
-  ${!yt ? '<div class="emb"></div>' : ''}
-  <div class="shade t"></div><div class="shade"></div>
+  const dom = DOM_AR[it.domain] || '';
+  // v34: البوستر (صورة صغيرة) يتحمّل غير للبطاقة الحالية والجايين (loadNear)، الخلفية المشوّشة غير للفيديوهات الطويلة
+  return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}" data-h="1">
+  ${thumb ? `${it.short ? '' : '<div class="bg"></div>'}<img class="thumb" decoding="async" loading="lazy" data-src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
+  ${!yt ? '<div class="emb"></div><div class="swc"><button class="pill swc-go" data-act="emb-go" aria-label="فعّل لمس الفيديو">▶ اضغط باش تتحكم في الفيديو</button><span class="swc-hint">اسحب للفيديو الجاي</span></div><div class="swb t" aria-hidden="true"></div><div class="swb b" aria-hidden="true"></div>' : ''}
+  <div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
   <div class="bigplay">${ICON.play}</div>
   <aside class="rail">
-    ${yt ? `<button class="rb tr ${ar ? '' : 'off'}" data-act="tr" aria-label="ترجمة فورية للعربية" aria-pressed="${ar}"><span class="c"><b>ع</b>ترجمة<br>فورية</span></button>` : ''}
-    <button class="rb like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}"><span class="c">${ICON.like}</span><span>${likes || 'عجبني'}</span></button>
-    <button class="rb dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}"><span class="c">${ICON.dislike}</span><span>ماعجبنيش</span></button>
-    <button class="rb cmt" data-act="comments" aria-label="التعليقات"><span class="c">${ICON.cmt}</span><span>${cmts || 'تعليقات'}</span></button>
-    <button class="rb save ${saved ? 'on' : ''}" data-act="save" aria-label="حفظ" aria-pressed="${!!saved}"><span class="c">${ICON.save}</span><span>حفظ</span></button>
-    <button class="rb share" data-act="share" aria-label="مشاركة"><span class="c">${ICON.share}</span><span>مشاركة</span></button>
-    <a class="av" href="${esc(chanUrl(it))}" target="_blank" rel="noopener" aria-label="قناة ${esc(chan)}" style="background:hsl(${hue(chan)} 55% 38%)">${esc([...chan.replace(/^@/, '')][0] || '▶')}</a>
+    ${yt ? `<button class="rb tr ${ar ? '' : 'off'}" data-act="tr" aria-label="ترجمة فورية للعربية" aria-pressed="${ar}"><span class="c"><b>ع</b></span><span>ترجمة</span></button>` : ''}
+    <button class="rb like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}"><span class="c">${ICON.like}</span><span>${likes || ''}</span></button>
+    <button class="rb dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}"><span class="c">${ICON.dislike}</span><span></span></button>
+    <button class="rb cmt" data-act="comments" aria-label="التعليقات"><span class="c">${ICON.cmt}</span><span>${cmts || ''}</span></button>
+    <button class="rb save ${saved ? 'on' : ''}" data-act="save" aria-label="حفظ" aria-pressed="${!!saved}"><span class="c">${ICON.save}</span><span></span></button>
+    <button class="rb share" data-act="share" aria-label="مشاركة"><span class="c">${ICON.share}</span><span></span></button>
   </aside>
   <div class="info">
-    <div class="chan"><span class="nm" dir="auto">${esc(chan)}</span><a class="open" href="${esc(chanUrl(it))}" target="_blank" rel="noopener">قناة</a>${isNew(it) ? '<span class="newb">جديد</span>' : ''}</div>
+    <a class="chan" href="${esc(chanUrl(it))}" target="_blank" rel="noopener" aria-label="قناة ${esc(chan)}"><span class="nm" dir="auto">${esc(chan)}</span>${isNew(it) ? '<span class="newb">جديد</span>' : ''}</a>
     <a class="title" dir="auto" href="${esc(origUrl(it))}" target="_blank" rel="noopener">${esc(it.title)}</a>
-    <div class="tags" dir="auto">${hashtags(it).map(esc).join(' ')}</div>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
-    ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : ''}
-    <div class="chips"><button class="why-chip" data-act="why"><b>ليش جبتلي هذا؟</b> ${esc(it.reason || '')}</button>${it.value ? `<span class="vchip v-${esc(it.value.grade)}" aria-label="قيمة المحتوى ${+it.value.score} من 100">قيمة ${+it.value.score}</span>` : ''}</div>
-    <div class="metal"><span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))} · ${esc(algiers(it.published, false))} (الجزائر)</span>${views ? `<span class="views">👁 ${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}${it.verifiedBy === 'bot' ? ' · 🤖 اختارها البوت' : ''}</span>` : ''}</div>
+    ${it.why ? `<div class="usef">علاش يفيدك: ${esc(it.why)}</div>` : it.whyAuto ? `<div class="usef auto" dir="auto">من وصف الفيديو: ${esc(it.whyAuto)}</div>` : ''}
+    <div class="metal">${dom ? `<button class="dchip" data-act="why" aria-label="ليش جبتلي هذا؟ (${esc(dom)})">${esc(dom)}</button>` : '<button class="dchip" data-act="why">ليش هذا؟</button>'}<span title="${esc(algiers(it.published))} (الجزائر)">${esc(ago(it.published))}</span>${views ? `<span class="views">${views} مشاهدة</span>` : ''}${!yt ? `<span>${PLAT[it.platform] || ''}${it.metrics === 'none' ? ' · بلا قياس إكمال' : ''}${it.verifiedBy === 'bot' ? ' · 🤖 اختارها البوت' : ''}</span>` : ''}</div>
   </div>
   ${yt ? `<div class="ctrl">
     <span class="time">0:00${it.duration ? ' / ' + clock(it.duration) : ''}</span>
@@ -356,16 +415,60 @@ function slideHTML(it, i) {
   </div>` : ''}
 </section>`;
 }
+// v34: كل بطاقة بعيدة = قشرة فارغة (section برك). قبل كانت ~110 بطاقة كاملة (SVG، أزرار، نصوص) تترسم مرة وحدة: ثقيل على التيليفون
+const slideShell = (it, i) => `<section class="slide ${it.short || it.platform !== 'youtube' ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}"></section>`;
+const HYD_BACK = 1, HYD_AHEAD = 2, KEEP = 4;
+function hydrate(i) {
+  const el = slideEl(i), it = S.list[i]; if (!el || !it || el.dataset.h) return el;
+  const t = document.createElement('template'); t.innerHTML = slideHTML(it, i);
+  const full = t.content.firstElementChild; el.replaceChildren(...full.childNodes); el.dataset.h = '1';
+  return el;
+}
+function dehydrateFar(c) { // نخفّفو الـDOM: البطاقات البعيدة ترجع قشرة
+  $$('#slides .slide[data-h]').forEach((el) => { const i = +el.dataset.i; if (Math.abs(i - c) > KEEP && i !== S.idx) { el.replaceChildren(); delete el.dataset.h; el.classList.remove('playing', 'paused', 'tt-i'); } });
+}
+function replaceTail(tail) { // نبدّلو غير البطاقات لي بعد الحالية
+  const box = $('#slides'); S.list = S.list.slice(0, S.idx + 1).concat(tail);
+  $$('.slide', box).forEach((el) => { if (+el.dataset.i > S.idx) el.remove(); });
+  box.insertAdjacentHTML('beforeend', tail.map((it, j) => slideShell(it, S.idx + 1 + j)).join(''));
+  loadNear(S.idx); preloadNext();
+}
 function renderFeed(keepIdx = false) {
-  const feed = $('#feed'), box = $('#slides'); S.list = filtered('videos');
+  const feed = $('#feed'), box = $('#slides'); S.list = filtered('videos'); S._end = false; S.watch && watchEnd();
   S.players.forEach((P) => P.wrap.classList.add('hide'));
-  if (!S.list.length) { box.innerHTML = `<section class="slide"><div class="empty">${S.topic ? `ما كاين حتى فيديو على «${esc(S.topic.label)}» دركا.<br><button class="pill" data-act="clear-topic">بيّن كلش</button>` : 'ما كاين حتى فيديو هنا دركا.<br>بدّل المجال ولا عاود من بعد.'}</div></section>`; pauseActive(); S.idx = -1; return; }
-  box.innerHTML = S.list.map(slideHTML).join('');
+  if (!S.list.length) {
+    pauseActive(); S.idx = -1; S.active = null; clearInterval(S.timers.prog); clearInterval(S.timers.stats);
+    if (filtered('videos', true).length) { box.innerHTML = ''; updateEnd(); feed.scrollTop = 0; S._end = true; return; } // كلشي مشوف: بطاقة النهاية، ماشي «ما كاينش»
+    updateEnd(); box.innerHTML = `<section class="slide"><div class="empty">${S.topic ? `ما كاين حتى فيديو على «${esc(S.topic.label)}» دركا.<br><button class="pill" data-act="clear-topic">بيّن كلش</button>` : 'ما كاين حتى فيديو هنا دركا.<br>بدّل المجال ولا عاود من بعد.'}</div></section>`; return;
+  }
+  box.innerHTML = S.list.map(slideShell).join('');
+  updateEnd();
   setVH();
   const target = keepIdx ? Math.min(S.idx, S.list.length - 1) : 0;
   S.idx = -1; S.active = null;
-  feed.scrollTop = target * feed.clientHeight;
+  feed.scrollTop = target * feed.clientHeight; loadNear(target);
   requestAnimationFrame(() => activate(target));
+}
+// v35: بطاقة النهاية: تبان بعد آخر فيديو جديد (ولا وحدها كي كلشي مشوف). ما كاين تعبئة مزيفة: الزر يجيب الجديد الحقيقي من السيرفر برك
+const END_TXT = { t: 'شفت الجديد كامل', all: 'كي يطلعو فيديوهات جداد تلقاهم هنا.', dom: 'في هذا المجال. بدّل المجال ولا استنى الجديد.' };
+function updateEnd() {
+  const e = $('#endcard'); if (!e) return;
+  const show = S.tab === 'videos' && filtered('videos', true).length > 0;
+  e.classList.toggle('hidden', !show);
+  if (show) { $('#end-t').textContent = END_TXT.t; $('#end-p').textContent = S.domain === 'all' ? END_TXT.all : END_TXT.dom; }
+}
+const maxIdx = () => S.list.length - 1 + ($('#endcard') && !$('#endcard').classList.contains('hidden') ? 1 : 0);
+function onEndCard() { // وصل لبطاقة النهاية: نوقفو الفيديو الأخير ونحسبوه مشوف
+  if (S._end) return; S._end = true;
+  watchEnd(true); pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.idx = -1; S.active = null; clearInterval(S.timers.prog); clearInterval(S.timers.stats);
+  const last = S.list[S.list.length - 1]; if (last) markSeen(last); saveSeen2();
+}
+async function endRefresh(btn) {
+  if (btn) btn.disabled = true;
+  try { await loadFeeds(Date.now(), 1); } catch { toast('ما قدرناش نجيبو الجديد، عاود'); if (btn) btn.disabled = false; return; }
+  if (btn) btn.disabled = false;
+  if (!filtered('videos').length) { toast('ما كاينش جديد دركا'); return; }
+  S._end = false; renderFeed(); saveSnap();
 }
 // نحدّث الفيديوهات الجاية بعد التصويت بلا ما نمسّو لي فات
 async function refreshUpcoming() {
@@ -375,13 +478,9 @@ async function refreshUpcoming() {
     S.items.videos = S.items.videos.map((x) => byKey.get(x.key) ? { ...byKey.get(x.key), myVote: byKey.get(x.key).myVote } : x);
     if (S.tab !== 'videos' || S.idx < 0) return;
     const head = S.list.slice(0, S.idx + 1); const seen = new Set(head.map((x) => x.key));
-    const tail = fresh.filter((x) => !seen.has(x.key) && (S.domain === 'all' || x.domain === S.domain) && topicOk(x));
+    const tail = fresh.filter((x) => !seen.has(x.key) && !isSeen(x) && (S.domain === 'all' || x.domain === S.domain) && topicOk(x));
     // نزيدو الفيديوهات لي ماهيش في الترتيب الجديد (مخبية) لا
-    S.list = head.concat(tail);
-    const box = $('#slides');
-    $$('.slide', box).forEach((el) => { if (+el.dataset.i > S.idx) el.remove(); });
-    box.insertAdjacentHTML('beforeend', tail.map((it, j) => slideHTML(it, S.idx + 1 + j)).join(''));
-    preloadNext();
+    replaceTail(tail); updateEnd(); // قشور خفيفة، loadNear(S.idx); preloadNext(); داخلها
   } catch {}
 }
 function setVH() { const h = $('#feed').clientHeight || innerHeight; document.documentElement.style.setProperty('--vh', h + 'px'); }
@@ -390,11 +489,56 @@ addEventListener('resize', () => { setVH(); if (S.active && S.idx >= 0) placeWra
 // السلايد النشطة: نحسبوها من السكرول
 let scT = null;
 $('#feed').addEventListener('scroll', () => {
+  { const f = $('#feed'); loadNear(Math.round(f.scrollTop / (f.clientHeight || 1))); }
   clearTimeout(scT);
-  scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i !== S.idx) activate(i); }, 90);
+  scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i >= S.list.length && S.list.length && maxIdx() >= i) { onEndCard(); return; } if (S._end && i < S.list.length) S._end = false; if (i !== S.idx) activate(i); }, 90);
 }, { passive: true });
 const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
-function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i >= S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
+// v31: الصور كانت تتحمّل غير للبطاقة الحالية ±3. v34: البطاقة الكاملة (hydrate) للحالية −1/+2 برك، البوستر يتحمّل لها، والبقية قشور فارغة
+function loadNear(c) {
+  if (!(c >= 0)) return;
+  for (let i = Math.max(0, c - HYD_BACK); i <= c + HYD_AHEAD; i++) {
+    const el = hydrate(i); const im = el && $('img.thumb[data-src]', el); if (!im) continue;
+    const u = im.dataset.src; im.removeAttribute('data-src'); if (i === c) { im.loading = 'eager'; im.fetchPriority = 'high'; } im.src = u;
+    const bg = $('.bg', el); if (bg) bg.style.backgroundImage = `url("${u}")`;
+  }
+  dehydrateFar(c);
+}
+function goTo(i, smooth = true) { const f = $('#feed'); if (i < 0 || i > maxIdx() || !S.list.length) return; f.scrollTo({ top: i * f.clientHeight, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) activate(i); }
+
+// v30: بطاقات TikTok/Instagram فيها iframe من دومين آخر: اللمسة فوقو ما توصلش للفيد (السحب ما يبدّلش الفيديو).
+// 1) شريطين شفافين (فوق/تحت الـiframe) ديما يسحبو الفيد. 2) الـiframe يتصغّر ليدخل كامل بين الشريطين بلا ما يتغطى بالنص ولا يتسكرول من داخلو.
+const EMB_W = 360, EMB_H = 640;
+function fitEmb(el) {
+  try {
+    const e = $('.emb', el), info = $('.info', el); if (!e || !info) return;
+    const sh = el.clientHeight, top = e.offsetTop;
+    let bottom = sh - info.offsetTop + 6; if (sh - top - bottom < 260) bottom = parseFloat(getComputedStyle(e).bottom) || bottom;
+    el.style.setProperty('--embB', bottom + 'px');
+    const hh = sh - top - bottom, ww = e.clientWidth || EMB_W;
+    el.style.setProperty('--es', String(Math.max(0.4, Math.min(1, hh / EMB_H, ww / EMB_W)).toFixed(3)));
+  } catch {}
+}
+addEventListener('resize', () => { const el = slideEl(S.idx); if (el && $('.emb', el)) fitEmb(el); });
+// سحبة قصيرة ولكن واضحة (>40px) لازم تبدّل الفيديو كيما التيك توك، حتى كان السكرول الطبيعي رجّع للفيديو لي كان
+(() => {
+  const f = $('#feed'); let g = null;
+  f.addEventListener('touchstart', (e) => { g = e.touches.length === 1 ? { y: e.touches[0].clientY, t: Date.now(), i: Math.round(f.scrollTop / f.clientHeight) } : null; }, { passive: true });
+  f.addEventListener('touchcancel', () => { g = null; }, { passive: true });
+  f.addEventListener('touchend', (e) => {
+    const d = g; g = null; if (!d || S.tab !== 'videos' || S.sheet || !e.changedTouches.length) return;
+    const dy = e.changedTouches[0].clientY - d.y; if (Math.abs(dy) < 40 || Date.now() - d.t > 900) return;
+    let last = -1, same = 0, n = 0;
+    const iv = setInterval(() => {
+      const h = f.clientHeight, st = f.scrollTop; n++;
+      same = Math.abs(st - last) < 0.5 ? same + 1 : 0; last = st;
+      if (same < 2 && n < 20) return; clearInterval(iv);
+      const r = st % h; if (r > 2 && h - r > 2) return;
+      if (Math.round(st / h) !== d.i) return; // السكرول الطبيعي بدّل
+      const next = d.i + (dy < 0 ? 1 : -1); if (next >= 0 && next <= maxIdx()) goTo(next, true);
+    }, 60);
+  }, { passive: true });
+})();
 
 // ---------- YouTube ----------
 let ytP = null;
@@ -418,10 +562,13 @@ async function getPlayers() {
       P.p = new YT.Player(`yt${n}`, {
         host: 'https://www.youtube.com', width: '100%', height: '100%',
         playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, fs: 0, iv_load_policy: 3, disablekb: 1, hl: 'ar', cc_lang_pref: 'ar', cc_load_policy: 1, origin: location.origin },
-        events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: () => { if (P === S.active) { toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
+        events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: (e) => { if (P === S.active) { if ([100, 101, 150].includes(e && e.data)) { const bi = S.list[S.idx]; if (bi && bi.platform === 'youtube') markBad(bi.id); } toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
       });
     });
-    S.players = [await mk(0), await mk(1)];
+    S.players = [await mk(0)];
+    // v34: المشغل الثاني (يحضّر الفيديو الجاي) نصنعوه من بعد، كي يرتاح المتصفح: قبل كانو 2 iframes (~1MB) قبل أول فيديو
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    setTimeout(() => idle(async () => { try { const P2 = await mk(1); S.players.push(P2); preloadNext(); } catch {} }, { timeout: 4000 }), 2500);
     return S.players;
   })();
   return S._mk;
@@ -436,13 +583,15 @@ function updatePlayIcon(playing) { const ico = $('#play-ico'); if (ico) ico.inne
 
 async function activate(i) {
   if (S.tab !== 'videos' || i < 0 || i >= S.list.length || i === S.idx) return;
-  watchEnd();
+  watchEnd(true);
   const prevEl = slideEl(S.idx); if (prevEl) { prevEl.classList.remove('playing', 'paused'); const e = $('.emb', prevEl); if (e) e.innerHTML = ''; }
-  S.idx = i; const it = S.list[i]; const el = slideEl(i);
+  const prevI = S.idx; S.idx = i; const it = S.list[i]; const el = slideEl(i); loadNear(i);
+  if (prevI >= 0 && i > prevI + 1 && i - prevI <= 6) for (let j = prevI + 1; j < i; j++) markSeen(S.list[j]); // سحبة سريعة فوّتت بطاقات: فاتو
   clearInterval(S.timers.stats); clearInterval(S.timers.prog);
   if (it.platform !== 'youtube') {
     pauseActive(); S.players.forEach((P) => P.wrap.classList.add('hide')); S.active = null;
     const e = $('.emb', el); if (e) e.innerHTML = `<iframe src="${esc(socialEmbed(it))}" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen loading="lazy"></iframe>`;
+    fitEmb(el);
     watchStart(it); S.timers.prog = setInterval(() => watchTick(true, 0, 0), 500);
     preloadNext(); return;
   }
@@ -450,8 +599,7 @@ async function activate(i) {
   if (S.idx !== i) return; // تبدلت في الطريق
   let P = players.find((x) => x.vid === it.id) || players.find((x) => x !== S.active) || players[0];
   const other = players.find((x) => x !== P);
-  try { other.p.pauseVideo(); } catch {}
-  other.wrap.classList.add('hide');
+  if (other) { try { other.p.pauseVideo(); } catch {} other.wrap.classList.add('hide'); }
   S.active = P; placeWrap(P, i); P.wrap.classList.remove('hide');
   if (!S.sound) { try { P.p.mute(); } catch {} showUnmute(el); } else { try { P.p.unMute(); } catch {} }
   try {
@@ -597,6 +745,8 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act; const root = b.closest('[data-key]'); const key = root && root.dataset.key; const it = key ? findItem(key) : null;
   switch (act) {
+    case 'end-refresh': endRefresh(b); break;
+    case 'emb-go': { const sl = b.closest('.slide'); if (sl) sl.classList.add('tt-i'); break; }
     case 'like': { const r = await vote(key, 'like'); if (r) setTimeout(refreshUpcoming, 500); break; }
     case 'dislike': {
       const r = await vote(key, 'dislike');
@@ -709,7 +859,7 @@ function toggleSave(it) {
 function syncSaved(key) { const on = S.saved.some((x) => x.key === key); $$(`[data-key="${CSS.escape(key)}"] [data-act="save"]`).forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
 function jumpTo(key) {
   const v = S.items.videos.find((x) => x.key === key);
-  if (v) { if (S.tab !== 'videos') setTab('videos'); let i = S.list.findIndex((x) => x.key === key); if (i < 0) { S.domain = 'all'; updateBadges(); renderFeed(); i = S.list.findIndex((x) => x.key === key); } setTimeout(() => goTo(i, false), 60); return; }
+  if (v) { if (S.tab !== 'videos') setTab('videos'); let i = S.list.findIndex((x) => x.key === key); if (i < 0) { S.domain = 'all'; S.pin = key; updateBadges(); renderFeed(); i = S.list.findIndex((x) => x.key === key); } setTimeout(() => goTo(i, false), 60); return; }
   const n = S.items.news.find((x) => x.key === key) || S.saved.find((x) => x.key === key);
   if (n) window.open(n.kind === 'news' || !n.platform ? n.url : origUrl(n), '_blank', 'noopener');
 }
@@ -1089,7 +1239,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v29</p>`, 'settings');
+    <p class="note">ريلزات v35</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
@@ -1100,7 +1250,7 @@ function newsCard(it) {
     <a class="ntitle" dir="auto" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
     ${(it.labels || []).map((l) => `<div class="warn">⚠ ${esc(l.text)}</div>`).join('')}
     ${it.why ? `<div class="nwhy">علاش يهمك: ${esc(it.why)}</div>` : ''}
-    <div class="nreason">ليش جبتلي هذا؟ ${esc(it.reason || '')} · ${esc(algiers(it.published))} (الجزائر)${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
+    <div class="nreason">ليش جبتلي هذا؟${reasonTxt(it.reason)} · ${esc(algiers(it.published))} (الجزائر)${it.via ? ' · عبر ' + esc(it.via) : ''}</div>
     <div class="nrow">
       <button class="pill like ${it.myVote === 'like' ? 'on' : ''}" data-act="like" aria-label="عجبني" aria-pressed="${it.myVote === 'like'}">${ICON.like} عجبني</button>
       <button class="pill dislike ${it.myVote === 'dislike' ? 'on' : ''}" data-act="dislike" aria-label="ماعجبنيش" aria-pressed="${it.myVote === 'dislike'}">${ICON.dislike} ماعجبنيش</button>

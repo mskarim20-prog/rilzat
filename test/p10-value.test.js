@@ -47,10 +47,11 @@ test('ValueScore is content-only: same with or without votes, labels and hype lo
   assert.ok(valueScore({ ...it, title: it.title + ' get rich quick secret' }).score < a.score);
 });
 
-test('UI shows value chip and reasons in «ليش هذا؟»; eval script exists', () => {
+test('UI shows the value score and reasons in «ليش هذا؟» (v34: no value box on the card itself); eval script exists', () => {
   const fs = require('fs'); const path = require('path');
   const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
-  assert.ok(app.includes('class="vchip v-${esc(it.value.grade)}"') && app.includes('قيمة المحتوى: <b>${+it.value.score}/100</b>'));
+  assert.ok(app.includes('قيمة المحتوى: <b>${+it.value.score}/100</b>'));
+  assert.ok(!app.includes('class="vchip v-${esc(it.value.grade)}"'), 'v34: value chip moved off the card (fewer boxes)');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'scripts', 'value-eval.js')));
 });
 
@@ -77,7 +78,7 @@ test('best mode drops low-ValueScore items (anti-trivial), keeps curated; other 
   assert.strictEqual(rank.MODES.best.minValue, 45);
   const now = Date.parse('2026-12-03T10:00:00Z');
   const mk = (id, title, extra = {}) => ({ platform: 'youtube', id, key: 'youtube:' + id, title, channelId: 'c' + id, domain: 'biz', published: new Date(now - 864e5).toISOString(), duration: 1500, short: false, stats: {}, ...extra });
-  const trivial = mk('t', 'WOW #a #b #c'), curated = mk('c', 'WOW #a #b #c', { curated: true });
+  const trivial = mk('t', 'WOW #a #b #c'), curated = mk('c', 'WOW #a #b #c (curated copy)', { curated: true });
   const lowOk = (r) => r.every((x) => x.curated || x.value.score >= 45);
   const ms = rank.MODES.best.minScore; rank.MODES.best.minScore = 0; // نعزلو أرضية القيمة وحدها
   let best; try { best = rank.rankItems([trivial, curated], [], { prefs: { mode: 'best', priority: {} }, now }); } finally { rank.MODES.best.minScore = ms; }

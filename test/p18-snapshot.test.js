@@ -8,7 +8,7 @@ assert.ok(a > 0 && b > a, 'snapshot block not found');
 function sandbox(key = '') {
   const store = new Map();
   const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-  const ctx = { localStorage, S: { meta: { authed: false, domains: [['x', 'X']] }, items: { videos: [{ key: 'v1' }], news: [] } }, storedKey: () => key, JSON, Date, Array };
+  const ctx = { isSeen: () => false, localStorage, S: { meta: { authed: false, domains: [['x', 'X']] }, items: { videos: [{ key: 'v1' }], news: [] } }, storedKey: () => key, JSON, Date, Array };
   ctx.LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } } };
   vm.createContext(ctx); vm.runInContext(app.slice(a, b) + '\nthis.api={saveSnap,loadSnap,clearSnap,snapMode,SNAP_MAX_AGE};', ctx);
   return { ctx, store, api: ctx.api };
@@ -36,7 +36,12 @@ test('snapshot is cleared on del-key, logout and both 403 key-removal paths', ()
   assert.ok(/case 'logout':[^\n]*clearSnap\(\)/.test(app));
   assert.equal((app.match(/localStorage\.removeItem\('voteKey'\); clearSnap\(\)/g) || []).length, 3);
 });
-test('boot paints the snapshot only after SNAP_WAIT_MS without a meta answer', () => {
+test('v34 stale-while-revalidate: boot paints the snapshot at once (no wait); the "server waking" toast only if meta is still missing after SNAP_WAIT_MS', () => {
   assert.ok(/SNAP_WAIT_MS = 2500/.test(app));
-  assert.ok(/paintSnap\(snap\)\) \{ clearInterval\(tick\); return refreshAfterSnap\(metaP\)/.test(app));
+  const boot = app.match(/async function boot\(\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(/if \(snap\) \{\s*if \(paintSnap\(snap, metaP\)\) \{ clearInterval\(tick\); return refreshAfterSnap\(metaP\)/.test(boot));
+  assert.ok(!/Promise\.race/.test(boot), 'no race/wait before painting the saved feed');
+  const ps = app.match(/function paintSnap\(snap, metaP\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(/setTimeout\(\(\) => \{ if \(!done\) toast\([^)]*\); \}, SNAP_WAIT_MS\)/.test(ps));
+  assert.ok(/metaP\.then\(\(\) => \{ done = true; \}/.test(ps));
 });

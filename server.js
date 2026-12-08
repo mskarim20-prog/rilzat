@@ -173,6 +173,7 @@ function applyContentRules(items, kind) {
   if (kind !== 'news') { try { polCh = rules.politicalChannels(items, compiledRules); } catch (e) { console.error('[rules] channels', e.message); } }
   const kept = [], hidden = [];
   for (const it of items) {
+    if (kind !== 'news') { const hb = rules.halalBlock(it); if (hb) { hidden.push({ it, reason: hb.hide, hit: hb.hit }); continue; } }
     const r = checkRules(`${it.title || ''} ${it.description || ''}`, kind, it.id);
     if (r.hide) { hidden.push({ it, reason: r.hide, hit: r.hit }); continue; }
     const ch = it.channelId || it.account;
@@ -299,6 +300,7 @@ async function refreshNews() {
 
 // ---------- API ----------
 const itemKey = (it) => (it.platform ? `${it.platform}:${it.id || it.url}` : `news:${it.url}`);
+const FR = require('./lib/fresh');
 function feed(tab, domain, personal, owner) {
   let items;
   if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
@@ -314,11 +316,19 @@ function feed(tab, domain, personal, owner) {
   if (!personal) items = items.filter((i) => !i.domain || !String(i.domain).startsWith('u_'));
   const paused = personal ? udomains.list.filter((d) => d.paused).map((d) => d.code) : [];
   items = items.map((i) => (i.domain && i.domain.startsWith('u_') ? { ...i, domainName: domainName(i.domain) } : i));
+  // v35: فيديو واحد برك (ID أصلي) حتى كان من مصدرين/مجالين؛ وللمستعمل الشخصي: لي شافو ما يرجعش
+  if (tab !== 'news') {
+    items = FR.dedupeById(items);
+    if (personal) { const seen = FR.seenSet(signals.items, (k) => FR.canonId({ key: k, ...keyParts(k) })); if (seen.size) items = items.filter((i) => !seen.has(FR.canonId(i))); }
+  }
   const votes = personal ? feedback.votes : [];
   const sigs = personal ? signals.items : [];
   const pr = personal ? prefs : { priority: {}, mode: 'none', blocked: [], excludedTopics: [] };
-  return rank.rankItems(items, votes, { now: Date.now(), signals: sigs, prefs: pr, trust: owner ? D.trustMap(udomains) : {}, listedChannels: listed, pausedDomains: domain && domain !== 'all' ? [] : paused, newDomains: personal ? udomains.list.filter((d) => d.code.startsWith('u_') && Date.now() - Date.parse(d.createdAt) < 7 * 864e5).map((d) => d.code) : [] });
+  const ranked = rank.rankItems(items, votes, { now: Date.now(), signals: sigs, prefs: pr, trust: owner ? D.trustMap(udomains) : {}, listedChannels: listed, pausedDomains: domain && domain !== 'all' ? [] : paused, newDomains: personal ? udomains.list.filter((d) => d.code.startsWith('u_') && Date.now() - Date.parse(d.createdAt) < 7 * 864e5).map((d) => d.code) : [] });
+  return tab === 'news' ? ranked : FR.freshOrder(ranked).map((x) => ({ ...x, cid: FR.canonId(x) }));
 }
+// المفتاح (platform:id أو platform:url) → أجزاء باش canonId يفهمو
+const keyParts = (k) => { const i = String(k).indexOf(':'); const p = i > 0 ? k.slice(0, i) : ''; const rest = i > 0 ? k.slice(i + 1) : ''; return p === 'youtube' ? { platform: p, id: rest } : { platform: p, url: rest }; };
 const cleanKeywords = D.cleanKeywords;
 const validDomainCode = D.validCode;
 const discovering = new Set();
@@ -440,10 +450,14 @@ const server = http.createServer(async (req, res) => {
       if (!['watch', 'skip', 'complete', 'rewatch', 'save', 'unsave', 'share', 'idea', 'more', 'applicable', 'less'].includes(b.type) || typeof b.key !== 'string' || !b.key || b.key.length > 600) return send(res, 400, { error: 'bad' });
       const it = cache.videos.map((v) => ({ ...v, key: itemKey(v) })).find((x) => x.key === b.key) || (social.items || []).map((s) => ({ ...s, key: `${s.platform}:${s.url}` })).find((x) => x.key === b.key) || [...(canSettings ? SO.feedItems(usocial) : []), ...botSocial()].find((x) => x.key === b.key);
       if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
-      const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title) };
+      const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title), ...(b.seen === true && FR.VIEW.includes(b.type) ? { seen: true } : {}) };
       return tx(res, ['signals'], () => {
-        // آخر إشارة من كل نوع لكل فيديو (watch/skip/complete يتبدلو بيناتهم)؛ unsave ينحّي save
-        const VIEW = ['watch', 'skip', 'complete'];
+        // آخر إشارة من كل نوع لكل فيديو تبقى؛ كل إشارات المشاهدة (watch/skip/complete/rewatch) يتبدلو بيناتهم: الجديدة تحل بلاصة القديمة
+        const VIEW = FR.VIEW; // ['watch','skip','complete','rewatch'] — نفس القائمة لي يستعملها seenSet (قبل كانت بلا rewatch، فكان rewatch قصير يمسح seen)
+        // v35: «شفتو» لاصق: إذا إشارة مشاهدة قديمة لنفس الفيديو كانت seen (علَم seen:true، ولا watch/complete/rewatch ≥ 2 ثواني)،
+        // الإشارة الجديدة تاخذ seen:true حتى كانت قصيرة وبلا علَم. هكذا الفيديو ما يرجعش للفيد. إشارات save/share… ما تأثرش.
+        const was = signals.items.some((x) => x.key === b.key && VIEW.includes(x.type) && VIEW.includes(b.type) && FR.seenSet([x]).size > 0);
+        if (was) rec.seen = true;
         signals.items = signals.items.filter((x) => !(x.key === b.key && (x.type === b.type || (VIEW.includes(x.type) && VIEW.includes(b.type)) || (b.type === 'unsave' && x.type === 'save'))));
         if (b.type !== 'unsave') signals.items.push(rec);
         signals.items = signals.items.slice(-3000);
