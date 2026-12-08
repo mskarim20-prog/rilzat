@@ -452,11 +452,12 @@ const server = http.createServer(async (req, res) => {
       if (!it) return send(res, 200, { ok: false, reason: 'unknown item' });
       const rec = { key: b.key, type: b.type, ms: Math.max(0, Math.min(36e5, +b.ms || 0)), pct: Math.max(0, Math.min(1, +b.pct || 0)), ts: Date.now(), kind: 'video', domain: it.domain, channel: it.channelId || it.account, channelName: it.channel || it.account, short: !!it.short, title: it.title, tokens: rank.tokens(it.title), ...(b.seen === true && FR.VIEW.includes(b.type) ? { seen: true } : {}) };
       return tx(res, ['signals'], () => {
-        // آخر إشارة من كل نوع لكل فيديو (watch/skip/complete يتبدلو بيناتهم)؛ unsave ينحّي save
-        const VIEW = ['watch', 'skip', 'complete'];
-        // v35: «شافو» ما يتمسحش كي إشارة جديدة (مثلا رجعة سريعة للفيديو) تعوّض القديمة
-        const was = signals.items.some((x) => x.key === b.key && VIEW.includes(x.type) && VIEW.includes(b.type) && (x.seen === true || (+x.ms || 0) >= FR.SEEN_MIN_MS));
-        if (was && FR.VIEW.includes(b.type)) rec.seen = true;
+        // آخر إشارة من كل نوع لكل فيديو تبقى؛ كل إشارات المشاهدة (watch/skip/complete/rewatch) يتبدلو بيناتهم: الجديدة تحل بلاصة القديمة
+        const VIEW = FR.VIEW; // ['watch','skip','complete','rewatch'] — نفس القائمة لي يستعملها seenSet (قبل كانت بلا rewatch، فكان rewatch قصير يمسح seen)
+        // v35: «شفتو» لاصق: إذا إشارة مشاهدة قديمة لنفس الفيديو كانت seen (علَم seen:true، ولا watch/complete/rewatch ≥ 2 ثواني)،
+        // الإشارة الجديدة تاخذ seen:true حتى كانت قصيرة وبلا علَم. هكذا الفيديو ما يرجعش للفيد. إشارات save/share… ما تأثرش.
+        const was = signals.items.some((x) => x.key === b.key && VIEW.includes(x.type) && VIEW.includes(b.type) && FR.seenSet([x]).size > 0);
+        if (was) rec.seen = true;
         signals.items = signals.items.filter((x) => !(x.key === b.key && (x.type === b.type || (VIEW.includes(x.type) && VIEW.includes(b.type)) || (b.type === 'unsave' && x.type === 'save'))));
         if (b.type !== 'unsave') signals.items.push(rec);
         signals.items = signals.items.slice(-3000);

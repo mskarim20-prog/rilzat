@@ -139,3 +139,22 @@ test('v35 everywhere', () => {
   assert.ok(app.includes("const APP_V = 'v35'") && app.includes('ريلزات v35') && /const V = 'rilzat-v35'/.test(sw));
   for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=35`) && sw.includes(`/${f}?v=35`), f);
 });
+
+test('issue #44: a seen video stays seen when a later view signal replaces the old one, including rewatch (server VIEW = lib/fresh VIEW)', async () => {
+  const dir = tmp('rilzat-p28c-'); const cam = chansOf('cam');
+  const v = (id) => ({ platform: 'youtube', id, title: 'CCTV guide ' + id, channel: 'c', channelId: cam[0], domain: 'cam', published: new Date().toISOString(), duration: 60, short: true, stats: {} });
+  const ids = ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3', 'aaaaaaaaaa4', 'aaaaaaaaaa5'];
+  fs.writeFileSync(path.join(dir, 'cache.json'), JSON.stringify({ videos: ids.map(v), news: [] }));
+  const s = startServer(8868, dir); const H = { 'x-vote-key': KEY };
+  const feed = async () => (await s.call('/api/feed?tab=videos', { headers: H })).body.map((x) => x.id);
+  const sig = (id, type, ms, seen) => s.post(H, '/api/signal', { key: 'youtube:' + id, type, ms, ...(seen ? { seen: true } : {}) });
+  try {
+    await s.ready();
+    await sig(ids[0], 'rewatch', 50, true); await sig(ids[0], 'rewatch', 50);     // second rewatch without flag
+    await sig(ids[1], 'rewatch', 5000); await sig(ids[1], 'rewatch', 50);         // long rewatch, then short one
+    await sig(ids[2], 'complete', 5000); await sig(ids[2], 'rewatch', 50);        // complete then rewatch
+    await sig(ids[3], 'rewatch', 3000); await sig(ids[3], 'skip', 50);            // rewatch then quick skip
+    await sig(ids[4], 'rewatch', 50); await sig(ids[4], 'rewatch', 50);           // never seen: stays visible
+    assert.deepStrictEqual(await feed(), [ids[4]]);
+  } finally { await s.stop(); }
+});
