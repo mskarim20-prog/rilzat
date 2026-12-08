@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v35 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v36 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -54,7 +54,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v35';
+const APP_V = 'v36';
 // v32: تنبيه واضح كي يطيح النت ويرجع (الفيد المحفوظ يبقى يخدم)
 window.addEventListener('offline', () => { try { toast('ما كاينش نت. تشوف النسخة المحفوظة'); } catch {} });
 window.addEventListener('online', () => { try { toast('رجع النت ✓'); } catch {} });
@@ -374,6 +374,11 @@ function hashtags(it) {
 const GENERIC_REASON = /^(جديد من حساب تتبعو|من الحسابات لي تتبعهم|مرتبط بأهدافك التجارية|مرتبط بالمجالات لي تحبها)/;
 const reasonTxt = (r) => (r && !GENERIC_REASON.test(String(r)) ? ' ' + esc(r) : '');
 
+// v36: Instagram/Facebook (فيديوهات تحقق منها البوت بنفسو): بوستر احتياطي وراء الـiframe (يبان إذا الـembed ما خدمش) + رابط «حلّو في التطبيق»
+const metaOk = (it) => (it.platform === 'instagram' || it.platform === 'facebook') && /^https:\/\/www\.(instagram|facebook)\.com\//.test(it.url || '');
+const metaOpen = (it) => (metaOk(it) ? `<a class="pill sf-open" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">حلّو في التطبيق ↗</a>` : '');
+const metaPoster = (it) => (metaOk(it) ? `<div class="sfall ${it.platform}" aria-hidden="true"><b>${esc(PLAT[it.platform])}</b><span class="sf-ch">${esc(it.channel || it.account || '')}</span><span class="sf-t">${esc(it.title || '')}</span>${it.older ? '<span class="sf-old">أقدم من 14 يوم</span>' : ''}</div>` : '');
+
 // ---------- الفيد ----------
 function slideHTML(it, i) {
   const yt = it.platform === 'youtube'; const st = it.stats || {};
@@ -387,7 +392,9 @@ function slideHTML(it, i) {
   // v34: البوستر (صورة صغيرة) يتحمّل غير للبطاقة الحالية والجايين (loadNear)، الخلفية المشوّشة غير للفيديوهات الطويلة
   return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}" data-h="1">
   ${thumb ? `${it.short ? '' : '<div class="bg"></div>'}<img class="thumb" decoding="async" loading="lazy" data-src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
+  ${metaPoster(it)}
   ${!yt ? '<div class="emb"></div><div class="swc"><button class="pill swc-go" data-act="emb-go" aria-label="فعّل لمس الفيديو">▶ اضغط باش تتحكم في الفيديو</button><span class="swc-hint">اسحب للفيديو الجاي</span></div><div class="swb t" aria-hidden="true"></div><div class="swb b" aria-hidden="true"></div>' : ''}
+  ${metaOpen(it)}
   <div class="shade"></div>
   <div class="hold" aria-hidden="true"></div>
   <div class="bigplay">${ICON.play}</div>
@@ -1239,7 +1246,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v35</p>`, 'settings');
+    <p class="note">ريلزات v36</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------

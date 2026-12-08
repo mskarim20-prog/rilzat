@@ -250,3 +250,13 @@ button.vchip{border:0;font:inherit;font-size:12px;cursor:pointer;min-height:28px
 .end-ck{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:30px;color:#002b26;background:var(--acc)}
 .end-in h2{margin:8px 0 0;font-size:22px;font-weight:800}
 .end-in p{margin:0 0 10px;font-size:15px;line-height:1.7;color:var(--muted)}
+
+/* v36: بوستر احتياطي لبطاقات Instagram/Facebook + رابط «حلّو في التطبيق» */
+.sfall{position:absolute;inset-inline:0;top:var(--topH);bottom:var(--embB,calc(var(--navH) + 150px));z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 28px;text-align:center;color:#fff;overflow:hidden}
+.sfall.instagram{background:linear-gradient(160deg,#833ab4 0%,#c13584 45%,#fd1d1d 75%,#fcb045 100%)}
+.sfall.facebook{background:linear-gradient(160deg,#0a3d91 0%,#1877f2 100%)}
+.sfall b{font-size:22px;letter-spacing:.5px}
+.sfall .sf-ch{font-size:14px;opacity:.9}
+.sfall .sf-t{font-size:13px;opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;max-width:300px}
+.sfall .sf-old{font-size:11px;background:rgba(0,0,0,.35);border-radius:10px;padding:2px 8px}
+.sf-open{position:absolute;inset-inline-end:10px;top:calc(var(--topH) + 8px);z-index:7;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;text-decoration:none;touch-action:manipulation;font-size:12px;padding:6px 10px}

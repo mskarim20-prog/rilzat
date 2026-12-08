@@ -63,6 +63,6 @@ test('card overlay is minimal: channel, 2-line title, one «علاش يفيدك�
 });
 
 test('v34 features still present in the current version (v35)', () => {
-  assert.ok(app.includes("const APP_V = 'v35'") && app.includes('ريلزات v35') && /const V = 'rilzat-v35'/.test(sw));
-  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=35`) && sw.includes(`/${f}?v=35`), f);
+  assert.ok(app.includes("const APP_V = 'v36'") && app.includes('ريلزات v36') && /const V = 'rilzat-v36'/.test(sw));
+  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=36`) && sw.includes(`/${f}?v=36`), f);
 });
