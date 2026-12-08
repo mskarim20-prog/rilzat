@@ -243,3 +243,10 @@ textarea.search-in{resize:vertical;font-family:inherit}
 .vchip{display:inline-block;margin-inline-start:6px;padding:3px 8px;border-radius:999px;font-size:12px;background:rgba(255,255,255,.12);color:#fff}
 .vchip.v-high{background:rgba(46,160,67,.35)}.vchip.v-low{background:rgba(224,57,62,.3)}
 button.vchip{border:0;font:inherit;font-size:12px;cursor:pointer;min-height:28px}
+
+/* ---------- v35: بطاقة النهاية ---------- */
+.endcard{display:grid;place-items:center;text-align:center;background:#000}
+.end-in{padding:0 36px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.end-ck{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:30px;color:#002b26;background:var(--acc)}
+.end-in h2{margin:8px 0 0;font-size:22px;font-weight:800}
+.end-in p{margin:0 0 10px;font-size:15px;line-height:1.7;color:var(--muted)}

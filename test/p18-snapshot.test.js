@@ -8,7 +8,7 @@ assert.ok(a > 0 && b > a, 'snapshot block not found');
 function sandbox(key = '') {
   const store = new Map();
   const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-  const ctx = { localStorage, S: { meta: { authed: false, domains: [['x', 'X']] }, items: { videos: [{ key: 'v1' }], news: [] } }, storedKey: () => key, JSON, Date, Array };
+  const ctx = { isSeen: () => false, localStorage, S: { meta: { authed: false, domains: [['x', 'X']] }, items: { videos: [{ key: 'v1' }], news: [] } }, storedKey: () => key, JSON, Date, Array };
   ctx.LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } } };
   vm.createContext(ctx); vm.runInContext(app.slice(a, b) + '\nthis.api={saveSnap,loadSnap,clearSnap,snapMode,SNAP_MAX_AGE};', ctx);
   return { ctx, store, api: ctx.api };

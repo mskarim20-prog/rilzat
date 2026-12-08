@@ -53,6 +53,6 @@ test('v32 client: whyAuto line, offline/online toasts, version bumped everywhere
   const rd = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8'); const app = rd('app.js');
   assert.ok(app.includes('it.whyAuto') && app.includes('من وصف الفيديو:'));
   assert.ok(app.includes("addEventListener('offline'") && app.includes("addEventListener('online'"));
-  assert.ok(app.includes("const APP_V = 'v34'") && app.includes('ريلزات v34') && /rilzat-v34/.test(rd('sw.js')) && rd('index.html').includes('app.js?v=34'));
+  assert.ok(app.includes("const APP_V = 'v35'") && app.includes('ريلزات v35') && /rilzat-v35/.test(rd('sw.js')) && rd('index.html').includes('app.js?v=35'));
   assert.ok(/\.usef\.auto/.test(rd('app.css')));
 });
