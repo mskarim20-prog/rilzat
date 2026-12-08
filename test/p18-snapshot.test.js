@@ -36,7 +36,12 @@ test('snapshot is cleared on del-key, logout and both 403 key-removal paths', ()
   assert.ok(/case 'logout':[^\n]*clearSnap\(\)/.test(app));
   assert.equal((app.match(/localStorage\.removeItem\('voteKey'\); clearSnap\(\)/g) || []).length, 3);
 });
-test('boot paints the snapshot only after SNAP_WAIT_MS without a meta answer', () => {
+test('v34 stale-while-revalidate: boot paints the snapshot at once (no wait); the "server waking" toast only if meta is still missing after SNAP_WAIT_MS', () => {
   assert.ok(/SNAP_WAIT_MS = 2500/.test(app));
-  assert.ok(/paintSnap\(snap\)\) \{ clearInterval\(tick\); return refreshAfterSnap\(metaP\)/.test(app));
+  const boot = app.match(/async function boot\(\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(/if \(snap\) \{\s*if \(paintSnap\(snap, metaP\)\) \{ clearInterval\(tick\); return refreshAfterSnap\(metaP\)/.test(boot));
+  assert.ok(!/Promise\.race/.test(boot), 'no race/wait before painting the saved feed');
+  const ps = app.match(/function paintSnap\(snap, metaP\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(/setTimeout\(\(\) => \{ if \(!done\) toast\([^)]*\); \}, SNAP_WAIT_MS\)/.test(ps));
+  assert.ok(/metaP\.then\(\(\) => \{ done = true; \}/.test(ps));
 });

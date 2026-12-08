@@ -5,10 +5,10 @@ const fs = require('fs'); const path = require('path');
 const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
 const rank = require('../lib/rank');
 
-test('images: only the first 4 cards load thumb+blurred bg at render; the rest wait for loadNear (current ±3)', () => {
-  assert.ok(app.includes("${i < 4 ? `style=\"background-image:url('${thumb}')\"` : ''}"), 'bg url only for near cards');
-  assert.ok(app.includes("${i < 4 ? `src=\"${thumb}\"` : `data-src=\"${thumb}\"`}"), 'img src only for near cards');
-  assert.match(app, /function loadNear\(c\)[\s\S]*?Math\.max\(0, c - 3\); i <= c \+ 3/);
+test('images: no poster loads at render; loadNear hydrates and loads posters only for the current card −1/+2 (v34; v31 was ±3 + first 4 eager)', () => {
+  assert.ok(app.includes('data-src="${thumb}"') && !app.includes('${i < 4 ?'), 'no eager posters in markup');
+  assert.match(app, /function loadNear\(c\)[\s\S]*?Math\.max\(0, c - HYD_BACK\); i <= c \+ HYD_AHEAD/);
+  assert.ok(app.includes('const HYD_BACK = 1, HYD_AHEAD = 2'));
   assert.ok(app.includes("img.thumb[data-src]") && app.includes('bg.style.backgroundImage'));
   // called on scroll, on activation, after render and after the list refresh
   assert.ok(app.includes('loadNear(Math.round(f.scrollTop')); assert.ok(app.includes('const el = slideEl(i); loadNear(i);'));
@@ -66,7 +66,8 @@ test('generic «ليش جبتلي هذا؟» sentences are hidden; specific ones
   const re = eval(m[1]); // regex literal from our own source
   for (const g of ['جديد من حساب تتبعو (الاستثمار)', 'من الحسابات لي تتبعهم (بزنس)', 'مرتبط بأهدافك التجارية (الكاميرات)', 'مرتبط بالمجالات لي تحبها (الصين)']) assert.ok(re.test(g), g);
   for (const k of ['عجبك من قبل محتوى من X', 'قريب من «abc» لي عجبك', 'مختار ومراجَع، فيه فايدة تطبقها', 'قيمة عالية: شرح عملي ومعمّق (بزنس)']) assert.ok(!re.test(k), k);
-  assert.ok(app.includes('<b>ليش جبتلي هذا؟</b>${reasonTxt(it.reason)}') && app.includes('ليش جبتلي هذا؟${reasonTxt(it.reason)} ·'));
+  assert.ok(app.includes('ليش جبتلي هذا؟${reasonTxt(it.reason)} ·'));
+  assert.ok(app.includes('class="dchip" data-act="why" aria-label="ليش جبتلي هذا؟'), 'v34: the domain chip opens «ليش جبتلي هذا؟»');
 });
 
 test('isCorp covers more brand channels, Arabic names, mixed-case suffixes and the corp flag (issue #39)', () => {

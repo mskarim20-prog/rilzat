@@ -6,7 +6,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'ut
 const app = read('app.js'); const css = read('app.css'); const sw = read('sw.js'); const html = read('index.html');
 
 test('SW version bumped to v11 consistently (sw.js, index.html, app label)', () => {
-  assert.match(sw, /const V = 'rilzat-v32'/);
+  assert.match(sw, /const V = 'rilzat-v34'/);
   // review #24 follow-up: v23 shipped with SW v23 but assets still ?v=22 — every version number must match the SW cache name
   const n = sw.match(/rilzat-v(\d+)/)[1];
   const vs = [...sw.matchAll(/\?v=(\d+)/g), ...html.matchAll(/\?v=(\d+)/g)].map((m) => m[1]);

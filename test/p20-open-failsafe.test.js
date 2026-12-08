@@ -4,9 +4,10 @@ const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-test('index.html has no render-blocking external stylesheet (Google Fonts hanging gave a white screen); fonts load from app.js', () => {
+test('index.html has no render-blocking external stylesheet (Google Fonts hanging gave a white screen); v34: no web font at all, system Arabic stack', () => {
   assert.ok(!/<link[^>]+rel="stylesheet"[^>]+href="https?:/i.test(html), 'external stylesheet in <head> blocks first paint');
-  assert.ok(/createElement\('link'\)[\s\S]{0,120}fonts\.googleapis\.com\/css2\?family=Cairo/.test(app));
+  assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(app + html), 'no Google Fonts request');
+  assert.ok(/--f:system-ui[^;]*"Noto Sans Arabic"/.test(fs.readFileSync(path.join(__dirname, '../public/app.css'), 'utf8')));
   assert.ok(/<link rel="stylesheet" href="\/app\.css\?v=\d+">/.test(html));
 });
 function load(names) { // extract top-level helper functions from app.js
@@ -31,8 +32,8 @@ test('uncaught error or rejection while the splash is up shows the message and a
   assert.ok(/addEventListener\('click', \(\) => \{ if \(S\._repair\)/.test(app));
 });
 test('a snapshot that cannot be painted is dropped and boot falls back to waiting for the server; snapshot is saved only after a successful render', () => {
-  assert.ok(/function paintSnap\(snap\) \{\s*try \{[\s\S]*renderAll\(\);\s*\} catch \(e\) \{ return false; \}/.test(app));
-  assert.ok(/if \(paintSnap\(snap\)\) \{[^}]*\}\s*clearSnap\(\);/.test(app));
+  assert.ok(/function paintSnap\(snap, metaP\) \{\s*try \{[\s\S]*renderAll\(\);\s*\} catch \(e\) \{ return false; \}/.test(app));
+  assert.ok(/if \(paintSnap\(snap, metaP\)\) \{[^}]*\}\s*clearSnap\(\);/.test(app));
   const boot = app.match(/async function boot\(\) \{[\s\S]*?\n\}/)[0];
   assert.ok(boot.indexOf('renderAll();') < boot.indexOf('saveSnap();'), 'saveSnap after renderAll');
 });
