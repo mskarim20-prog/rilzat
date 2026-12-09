@@ -559,8 +559,76 @@
     "method": "yt-dlp-url",
     "at": "2026-12-08T17:42:21Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716934801730669845",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7716934801730669845",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "Refuse أم Deny؟ كلمتان بمعنيين مختلفين",
+   "why": "تفرق بين refuse و deny باش تختار الكلمة الصحيحة كي تهدر ولا تكتب بالإنجليزية.",
+   "published": "2026-12-08T14:08:16Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-09T07:25:29Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716865361127230741",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7716865361127230741",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "Mistake أم Error؟ الفرق بيناتهم",
+   "why": "فرق صغير بين mistake و error يخلي الإنجليزية تاعك أدق في الإيميلات والهدرة.",
+   "published": "2026-12-08T09:38:49Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-09T07:25:29Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716898087045713172",
+   "url": "https://www.tiktok.com/@hikvision.gulf/video/7716898087045713172",
+   "account": "@hikvision.gulf",
+   "author": "Hikvision.Gulf",
+   "domain": "cam",
+   "title": "إدارة أنظمة الأمان بـ Hik-Connect Team عبر السحابة",
+   "why": "تشوف كيفاش تسيّر أجهزة الزبائن والصلاحيات من منصة سحابية وحدة بلا سيرفر محلي، فكرة لخدمة Vortech.",
+   "published": "2026-12-08T11:45:48Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-09T07:25:29Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgchtMLuRFK",
+   "url": "https://www.instagram.com/reel/DgchtMLuRFK/",
+   "account": "@mattverlaque",
+   "author": "Matt Verlaque",
+   "domain": "ai",
+   "title": "Turn repeated team questions into an AI skill (SOP for AI)",
+   "why": "تحوّل الأسئلة لي يعاودوها الخدامين لإجراء مكتوب يخدم بيه الـAI، وتحدد واش يدير وحدو وواش يستنى موافقتك.",
+   "published": "2026-12-02T12:12:58Z",
+   "verified": true,
+   "verified_at": "2026-12-09T07:25:29Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-09T07:25:29Z"
+   }
   }
  ],
- "updatedAt": "2026-12-08T17:42:21Z",
+ "updatedAt": "2026-12-09T07:25:29Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
