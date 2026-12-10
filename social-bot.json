@@ -627,8 +627,80 @@
     "method": "yt-dlp-url",
     "at": "2026-12-09T07:25:29Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7717281377888062772",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7717281377888062772",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "Cut أم Tear؟ متى تستخدم كل واحدة",
+   "why": "تفرق بين cut (بأداة كيما المقص) و tear (باليد) باش توصف بالإنجليزية الضرر في كرطونة ولا سلعة وصلت مقطوعة.",
+   "published": "2026-12-09T12:33:10Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-10T07:26:19Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716887172925771029",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7716887172925771029",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "Subject أم Module؟ الفرق بين الكلمتين",
+   "why": "كلمتين يتخلطو بزاف في الإنجليزية تاع القراية والتكوين: تعرف أيهي الصحيحة كي تكتب على دورة ولا تكوين.",
+   "published": "2026-12-08T11:03:27Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-10T07:26:19Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgfZusjRVci",
+   "url": "https://www.instagram.com/reel/DgfZusjRVci/",
+   "account": "@aiteasy",
+   "author": "Artificial Intelligence | Technology | Robotics",
+   "domain": "ai",
+   "title": "6 prompts تخلي ChatGPT يفكر بصح",
+   "why": "برومبتات جاهزة تنسخها: خليه يسقسيك 3 أسئلة قبل ما يجاوب، وخليه ينقد فكرتك ويعطيك 5 نقاط ضعف قبل ما تبدا مشروع جديد.",
+   "published": "2026-12-03T15:24:24Z",
+   "verified": true,
+   "verified_at": "2026-12-10T07:26:19Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-10T07:26:19Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgZxEoPh0qu",
+   "url": "https://www.instagram.com/reel/DgZxEoPh0qu/",
+   "account": "@bbclearningenglish",
+   "author": "BBC Learning English",
+   "domain": "eng",
+   "title": "BBC: كيفاش تهدر على كاس أتاي بالإنجليزية (cuppa)",
+   "why": "هدرة إنجليزية طبيعية من BBC على الأتاي وكلمة cuppa، والحلقة الكاملة فيها worksheet وtranscript مجانيين.",
+   "published": "2026-12-01T10:29:52Z",
+   "verified": true,
+   "verified_at": "2026-12-10T07:26:19Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-10T07:26:19Z"
+   }
   }
  ],
- "updatedAt": "2026-12-09T07:25:29Z",
+ "updatedAt": "2026-12-10T07:26:19Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
