@@ -11,7 +11,7 @@ test('images: no poster loads at render; loadNear hydrates and loads posters onl
   assert.ok(app.includes('const HYD_BACK = 1, HYD_AHEAD = 2'));
   assert.ok(app.includes("img.thumb[data-src]") && app.includes('bg.style.backgroundImage'));
   // called on scroll, on activation, after render and after the list refresh
-  assert.ok(app.includes('loadNear(Math.round(f.scrollTop')); assert.ok(app.includes('const el = slideEl(i); loadNear(i);'));
+  assert.ok(app.includes('const c = Math.round(f.scrollTop / (f.clientHeight || 1)); if (c !== nearC) { nearC = c; loadNear(c); }')); // v38: غير كي تتبدل البطاقة assert.ok(app.includes('const el = slideEl(i); loadNear(i);'));
   assert.ok(app.includes('loadNear(target);')); assert.ok(app.includes('loadNear(S.idx); preloadNext();'));
   assert.ok(!/class="bg" style="background-image:url\('\$\{thumb\}'\)"><img/.test(app), 'old eager markup gone');
 });

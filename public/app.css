@@ -262,3 +262,7 @@ button.vchip{border:0;font:inherit;font-size:12px;cursor:pointer;min-height:28px
 .sf-open{position:absolute;inset-inline-end:10px;top:calc(var(--topH) + 8px);z-index:7;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;text-decoration:none;touch-action:manipulation;font-size:12px;padding:6px 10px}
 /* v37: مؤشر صغير ما يحبسش كي السيرفر راقد (الفيد يبان من الجهاز) */
 .wake-chip{position:fixed;z-index:25;inset-inline:0;margin-inline:auto;width:max-content;max-width:80vw;top:calc(var(--topH) + var(--st) + 4px);background:rgba(0,0,0,.55);color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;pointer-events:none}
+/* v38 الخفة: اللمسة تجاوب في الحين (بلا تأخير double-tap)، ولايك يبان بنبضة صغيرة (transform برك) */
+button,a,[data-act]{touch-action:manipulation}
+.rb.like.on .c{animation:likepop .28s ease-out}
+@keyframes likepop{40%{transform:scale(1.28)}100%{transform:scale(1)}}

@@ -137,8 +137,8 @@ test('after the server wakes, the queue is flushed BEFORE the fresh feed is fetc
   assert.ok(r.indexOf('await qFlush()') > 0 && r.indexOf('await qFlush()') < r.indexOf('await loadFeeds('));
 });
 test('version v37 everywhere', () => {
-  assert.ok(app.includes("const APP_V = 'v37'") && app.includes('ريلزات v37') && /const V = 'rilzat-v37'/.test(sw));
-  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=37`) && sw.includes(`/${f}?v=37`), f);
+  assert.ok(app.includes("const APP_V = 'v38'") && app.includes('ريلزات v38') && /const V = 'rilzat-v38'/.test(sw));
+  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=38`) && sw.includes(`/${f}?v=38`), f);
 });
 
 test('issue #47: a vote changed while the queued vote is in flight is not deleted by the flush (removed by entry id, not slice(1))', async () => {

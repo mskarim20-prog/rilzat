@@ -1,6 +1,7 @@
 // ريلزات — سيرفر صغير بلا مكتبات خارجية (Node 18+)
 'use strict';
 const http = require('http');
+const zlib = require('zlib');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
@@ -375,15 +376,43 @@ function indexBackup(key) {
 const tx = (res, names, fn) => withLock(() => txLocked(res, names, fn));
 const mutateDomains = (res, fn, after) => tx(res, ['domains'], () => { const r = fn(); return r && r.ok && after ? { ...r, after } : r; });
 let SEC = {};
+// v38 الخفة: ضغط brotli/gzip للنصوص (JSON، JS، CSS، HTML). الفيد كان ~270KB خام على 4G؛ مضغوط ~6 مرات أصغر
+const COMPRESSIBLE = /^(application\/(json|manifest\+json|javascript)|text\/|image\/svg)/;
+function pickEnc(res) { const ae = String(res._ae || ''); return /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : ''; }
+function compress(buf, enc, quality) {
+  if (enc === 'br') return zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } });
+  return zlib.gzipSync(buf, { level: quality > 6 ? 9 : 6 });
+}
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
-  res.writeHead(code, { ...SEC, 'content-type': type, 'cache-control': 'no-store', ...extra });
-  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  let buf = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  const h = { ...SEC, 'content-type': type, 'cache-control': 'no-store', ...extra };
+  if (!h['content-encoding'] && COMPRESSIBLE.test(type) && Buffer.byteLength(buf) > 1024) {
+    const enc = pickEnc(res); h.vary = 'Accept-Encoding';
+    if (enc) { try { buf = compress(Buffer.from(buf), enc, 5); h['content-encoding'] = enc; } catch {} }
+  }
+  res.writeHead(code, h);
+  res.end(buf);
+}
+// الملفات الثابتة: نضغطوهم مرة وحدة (أقوى ضغط) ونخلّيوهم في الذاكرة. index.html: الـCSS يتحط داخلو (inline) باش ما يكونش طلب يحبس الرسم
+const STATIC_MEMO = new Map();
+function staticBody(f, p, data, enc) {
+  const k = f + '|' + enc; let st; try { st = fs.statSync(f).mtimeMs; } catch { st = 0; }
+  const m = STATIC_MEMO.get(k); if (m && m.st === st) return m;
+  let raw = data;
+  if (p === '/index.html') raw = Buffer.from(inlineCss(String(data)));
+  const type = MIME[path.extname(f)] || 'application/octet-stream';
+  const out = { st, raw, body: raw, enc: '' };
+  if (enc && COMPRESSIBLE.test(type) && raw.length > 1024) { try { out.body = compress(raw, enc, 11); out.enc = enc; } catch {} }
+  STATIC_MEMO.set(k, out); return out;
+}
+function inlineCss(html) {
+  return html.replace(/<link rel="stylesheet" href="\/app\.css\?v=(\d+)">/, (all, v) => { try { const css = fs.readFileSync(path.join(ROOT, 'public', 'app.css'), 'utf8'); return `<style data-v="${v}">${css.replace(/<\/style/gi, '')}</style>`; } catch { return all; } });
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
 const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
-  SEC = guard.headers(req);
+  SEC = guard.headers(req); res._ae = req.headers['accept-encoding'] || '';
   try {
     if (u.pathname === '/healthz') return send(res, 200, { ok: true, store: store.remote ? 'upstash' : 'file', ready: stateReady });
     const isPost = req.method === 'POST';
@@ -666,7 +695,10 @@ const server = http.createServer(async (req, res) => {
     if (!f.startsWith(path.join(ROOT, 'public'))) return send(res, 403, 'no', 'text/plain');
     fs.readFile(f, (err, data) => {
       if (err) return send(res, 404, 'not found', 'text/plain');
-      send(res, 200, data, MIME[path.extname(f)] || 'application/octet-stream', { 'cache-control': p === '/sw.js' ? 'no-cache' : 'public, max-age=300' });
+      const enc = pickEnc(res); const sb = staticBody(f, p, data, enc);
+      // ملفات بنسخة (?v=38) ما تتبدلش أبدا: immutable. الصفحة وsw.js: يتراجعو كل مرة
+      const cc = p === '/sw.js' || p === '/index.html' ? 'no-cache' : u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
+      send(res, 200, sb.body, MIME[path.extname(f)] || 'application/octet-stream', { 'cache-control': cc, vary: 'Accept-Encoding', ...(sb.enc ? { 'content-encoding': sb.enc } : {}) });
     });
   } catch (e) { if (e.code === 413) return send(res, 413, { error: 'too large' }); console.error(e); send(res, 500, { error: 'server' }); }
 });

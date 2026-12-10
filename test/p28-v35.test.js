@@ -114,7 +114,7 @@ test('client wiring: seen = active ≥2 s or swiped past; filtered() drops seen;
   assert.ok(app.includes('watchEnd(true);\n  const prevEl = slideEl(S.idx);'), 'moving to another card is a swipe');
   assert.ok(app.includes('for (let j = prevI + 1; j < i; j++) markSeen(S.list[j])'), 'fast flick over several cards marks them');
   assert.ok(app.includes("markSeen(w.it); signal(again ? 'rewatch' : 'complete'"), 'finished = seen');
-  assert.ok(/function filtered\([^)]*ignoreSeen = false\)[\s\S]*?\(tab !== 'videos' \|\| ignoreSeen \|\| i\.key === S\.pin \|\| !isSeen\(i\)\)/.test(app));
+  assert.ok(/function filtered\([^)]*ignoreSeen = false\)[\s\S]*?\(tab !== 'videos' \|\| ignoreSeen \|\| i\.key === S\.pin \|\| i\.key === rk \|\| !isSeen\(i\)\)/.test(app));
   assert.ok(app.includes('const vids = S.items.videos.filter((x) => !isSeen(x));') && app.includes('o.videos = o.videos.filter((x) => !isSeen(x)); if (!o.videos.length) return null;'), 'v34 saved feed is cleaned on save and on load');
   assert.ok(app.includes('!seen.has(x.key) && !isSeen(x)'), 'refreshUpcoming skips seen');
   assert.ok(app.includes('inList.has(x.key)'), 'old items from the previous feed are not re-appended');
@@ -136,8 +136,8 @@ test('end card: honest, in Darija, only when every unseen video is watched; refr
 
 test('v35 everywhere', () => {
   const sw = rd('sw.js'), html = rd('index.html');
-  assert.ok(app.includes("const APP_V = 'v37'") && app.includes('ريلزات v37') && /const V = 'rilzat-v37'/.test(sw));
-  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=37`) && sw.includes(`/${f}?v=37`), f);
+  assert.ok(app.includes("const APP_V = 'v38'") && app.includes('ريلزات v38') && /const V = 'rilzat-v38'/.test(sw));
+  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=38`) && sw.includes(`/${f}?v=38`), f);
 });
 
 test('issue #44: a seen video stays seen when a later view signal replaces the old one, including rewatch (server VIEW = lib/fresh VIEW)', async () => {

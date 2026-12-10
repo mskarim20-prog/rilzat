@@ -27,15 +27,15 @@ test('list refreshes (votes, background feed refresh) append shells after the cu
 });
 
 test('one YouTube player at first; the second is created when idle, and every use of it is guarded', () => {
-  assert.ok(app.includes('S.players = [await mk(0)];') && !app.includes('[await mk(0), await mk(1)]'));
-  assert.ok(/requestIdleCallback[\s\S]{0,200}mk\(1\); S\.players\.push\(P2\)/.test(app));
+  assert.ok(app.includes('S.players = [await mkPlayer(0)];') && !app.includes('[await mkPlayer(0), await mkPlayer(1)]'));
+  assert.ok(/requestIdleCallback[\s\S]{0,200}mkPlayer\(1\); S\.players\.push\(P2\)/.test(app));
   assert.ok(app.includes('if (other) { try { other.p.pauseVideo(); } catch {} other.wrap.classList.add(\'hide\'); }'));
-  assert.ok(app.includes('const Q = S.players.find((x) => x !== S.active);\n  if (Q && Q.vid !== n.id)'), 'preloadNext tolerates a single player');
+  assert.ok(app.includes('const Q = S.players.find((x) => x !== S.active);\n  if (Q && (Q.loads || 0) >= RECYCLE_N)') && app.includes('if (Q && Q.vid !== n.id)'), 'preloadNext tolerates a single player');
 });
 
 test('no web font: no Google Fonts in page, app or service worker; old font cache is deleted', () => {
   for (const [n, s] of [['index.html', html], ['app.js', app], ['sw.js', sw]]) assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(s), n);
-  assert.ok(sw.includes('ks.filter((k) => k !== V)'), 'every old cache (incl. rilzat-fonts) is removed');
+  assert.ok(sw.includes('ks.filter((k) => k !== V && k !== IMG)'), 'every old cache (incl. rilzat-fonts) is removed; v38 keeps only the poster cache');
   assert.ok(/<link rel="preconnect" href="https:\/\/i\.ytimg\.com">/.test(html) && /<link rel="dns-prefetch" href="https:\/\/www\.tiktok\.com">/.test(html));
 });
 
@@ -63,6 +63,6 @@ test('card overlay is minimal: channel, 2-line title, one «علاش يفيدك�
 });
 
 test('v34 features still present in the current version (v35)', () => {
-  assert.ok(app.includes("const APP_V = 'v37'") && app.includes('ريلزات v37') && /const V = 'rilzat-v37'/.test(sw));
-  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=37`) && sw.includes(`/${f}?v=37`), f);
+  assert.ok(app.includes("const APP_V = 'v38'") && app.includes('ريلزات v38') && /const V = 'rilzat-v38'/.test(sw));
+  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=38`) && sw.includes(`/${f}?v=38`), f);
 });

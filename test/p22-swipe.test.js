@@ -33,6 +33,6 @@ test('no overlay is left capturing touches on YouTube cards (hold layer keeps pa
   const yt = app.match(/\$\{!yt \? '([^']*)' : ''\}/)[1]; assert.ok(yt.includes('swc') && yt.includes('emb'), 'covers only for non-YouTube slides');
 });
 test('version bumped to v32 everywhere', () => {
-  assert.match(rd('sw.js'), /const V = 'rilzat-v37'/); assert.ok(rd('index.html').includes('app.js?v=37') && rd('index.html').includes('app.css?v=37'));
-  assert.ok(app.includes("const APP_V = 'v37'") && app.includes('ريلزات v37'));
+  assert.match(rd('sw.js'), /const V = 'rilzat-v38'/); assert.ok(rd('index.html').includes('app.js?v=38') && rd('index.html').includes('app.css?v=38'));
+  assert.ok(app.includes("const APP_V = 'v38'") && app.includes('ريلزات v38'));
 });

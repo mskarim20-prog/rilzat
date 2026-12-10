@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v37 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v38 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -54,7 +54,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v37';
+const APP_V = 'v38';
 // v32: تنبيه واضح كي يطيح النت ويرجع (الفيد المحفوظ يبقى يخدم)
 window.addEventListener('offline', () => { try { toast('ما كاينش نت. تشوف النسخة المحفوظة'); } catch {} });
 window.addEventListener('online', () => { try { toast('رجع النت ✓'); } catch {} });
@@ -236,13 +236,35 @@ function markComplete() {
   markSeen(w.it); signal(again ? 'rewatch' : 'complete', w.it, { ms: Math.round(w.ms), pct: 1, seen: true });
   seen[w.it.key] = Date.now(); const ks = Object.keys(seen); if (ks.length > 600) delete seen[ks[0]]; LS.set('rilzat:seen', seen);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseActive(); } });
+// v38: الخروج: نوقفو ونحفظو البلاصة. الرجوع: يكمّل وحدو كيما التيك توك (غير إذا كان يخدم قبل)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { let st = -1; try { st = S.active ? S.active.p.getPlayerState() : -1; } catch {} S._wasPlaying = st === 1 || st === 3; pauseActive(); saveResume(); return; }
+  if (S._wasPlaying && S.tab === 'videos' && S.active && !S.sheet) { try { S.active.p.playVideo(); } catch {} } S._wasPlaying = false;
+});
+addEventListener('pagehide', () => saveResume());
+const RESUME_KEY = 'rilzat:resume', RESUME_MAX = 3 * 3600e3;
+function saveResume() {
+  try {
+    const it = S.tab === 'videos' && S.idx >= 0 ? S.list[S.idx] : null; if (!it) return;
+    let t = 0; try { if (S.active && S.active.vid === it.id) t = Math.floor(S.active.p.getCurrentTime() || 0); } catch {}
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ key: it.key, t, ts: Date.now(), item: it }));
+  } catch {}
+}
+// فتح التطبيق من جديد (PWA) في أقل من 3 سوايع: نرجعو لنفس الفيديو (حتى كان «مشوف»، ماشي تكرار: هو لي كان يتفرج فيه)
+function loadResume(now = Date.now()) {
+  const o = LS.get(RESUME_KEY, null);
+  if (!o || typeof o.key !== 'string' || !(now - o.ts < RESUME_MAX) || o.ts > now + 6e4) return null;
+  const item = o.item && typeof o.item === 'object' && o.item.key === o.key && o.item.kind === 'video' ? o.item : null;
+  if (item && item.verifiedBy === 'bot' && !storedKey() && !(S.meta && S.meta.authed)) return null; // فيديو خاص بالمفتاح والمفتاح تنحى: لا
+  return { key: o.key, t: Math.max(0, Math.min(36000, +o.t || 0)), item };
+}
 
 // صورة بديلة كي تفشل المصغّرة (بلا onerror inline باش يقبلها CSP)
-document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset.fall && t.src !== t.dataset.fall) t.src = t.dataset.fall; }, true);
+document.addEventListener('error', (e) => { const t = e.target; if (!t || t.tagName !== 'IMG') return; if (t.dataset.fall && t.src !== t.dataset.fall && t.src !== t.dataset.fall2) t.src = t.dataset.fall; else if (t.dataset.fall2 && t.src !== t.dataset.fall2) t.src = t.dataset.fall2; }, true);
 
 // ---------- البداية: نفيقو السرفر ----------
 async function boot() {
+  if (S.resume === undefined) { S.resume = loadResume(); S.resumeAt = S.resume && S.resume.t > 2 ? S.resume : null; } // v38: نرجعو لنفس الفيديو ونفس الثانية
   const t0 = Date.now(); const msg = $('#splash-msg'), tm = $('#splash-time'), rb = $('#splash-retry');
   rb.classList.add('hidden'); rb.textContent = 'عاود'; S._repair = false; msg.textContent = 'نحضّرو الفيد…';
   // v37: ما كاينش عد تنازلي ولا «السيرفر يفيق». هذي الشاشة آخر حل (جهاز بلا فيد محفوظ ولا لقطة)؛ العادة الفيد يبان فورا من الجهاز ولا من /seed.json
@@ -381,7 +403,12 @@ function markBad(id) {
   try { const o = badIds(); o[id] = Date.now(); const ks = Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 80); localStorage.setItem(BAD_KEY, JSON.stringify(Object.fromEntries(ks.map((k) => [k, o[k]])))); } catch {}
 }
 // v35: الفيديوهات لي شافها المستعمل ما ترجعش (إلا لي فتحها بيدو من المحفوظات: S.pin). ignoreSeen: باش نعرفو واش القائمة خاوية «كلشي مشوف» ولا «ما كاينش»
-function filtered(tab = S.tab, ignoreSeen = false) { const bad = tab === 'videos' ? badIds() : {}; return S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i) && !(i.platform === 'youtube' && bad[i.id]) && (tab !== 'videos' || ignoreSeen || i.key === S.pin || !isSeen(i))); }
+function filtered(tab = S.tab, ignoreSeen = false) {
+  const bad = tab === 'videos' ? badIds() : {}; const rk = tab === 'videos' && S.resume ? S.resume.key : null;
+  const out = S.items[tab].filter((i) => (S.domain === 'all' || i.domain === S.domain) && topicOk(i) && !(i.platform === 'youtube' && bad[i.id]) && (tab !== 'videos' || ignoreSeen || i.key === S.pin || i.key === rk || !isSeen(i)));
+  if (rk) { const j = out.findIndex((x) => x.key === rk); if (j > 0) out.unshift(out.splice(j, 1)[0]); else if (j < 0 && S.resume.item && S.domain === 'all' && !S.topic) out.unshift(S.resume.item); } // v38: الفيديو لي خرج منو يبان الأول (حتى كان الفيد الجديد ما فيهش: مشوف)
+  return out;
+}
 function setTopic(t) {
   S.topic = t && t.k ? { k: String(t.k).slice(0, 40), label: String(t.label || t.k).slice(0, 60) } : null;
   closeSheet(); updateBadges();
@@ -423,10 +450,12 @@ const metaOpen = (it) => (metaOk(it) ? `<a class="pill sf-open" href="${esc(it.u
 const metaPoster = (it) => (metaOk(it) ? `<div class="sfall ${it.platform}" aria-hidden="true"><b>${esc(PLAT[it.platform])}</b><span class="sf-ch">${esc(it.channel || it.account || '')}</span><span class="sf-t">${esc(it.title || '')}</span>${it.older ? '<span class="sf-old">أقدم من 14 يوم</span>' : ''}</div>` : '');
 
 // ---------- الفيد ----------
+// v38: بوستر الفيديو القصير بـwebp (1080x1920، ~45% أخف من jpg). كي يفشل: oar2.jpg ثم hqdefault.jpg
+const posterUrl = (x) => (x.short ? `https://i.ytimg.com/vi_webp/${x.id}/oar2.webp` : `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`);
 function slideHTML(it, i) {
   const yt = it.platform === 'youtube'; const st = it.stats || {};
-  const thumb = yt ? (it.short ? `https://i.ytimg.com/vi/${it.id}/oar2.jpg` : `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg`) : '';
-  const fall = yt ? `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg` : '';
+  const thumb = yt ? posterUrl(it) : '';
+  const fall = yt ? (it.short ? `https://i.ytimg.com/vi/${it.id}/oar2.jpg` : '') : ''; const fall2 = yt ? `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg` : '';
   const chan = it.channel || it.account || PLAT[it.platform] || '';
   const saved = S.saved.some((x) => x.key === it.key);
   const likes = num(st.likes), cmts = num(st.comments), views = num(st.views);
@@ -434,7 +463,7 @@ function slideHTML(it, i) {
   const dom = DOM_AR[it.domain] || '';
   // v34: البوستر (صورة صغيرة) يتحمّل غير للبطاقة الحالية والجايين (loadNear)، الخلفية المشوّشة غير للفيديوهات الطويلة
   return `<section class="slide ${it.short || !yt ? 'short' : 'long'}" data-i="${i}" data-key="${esc(it.key)}" data-h="1">
-  ${thumb ? `${it.short ? '' : '<div class="bg"></div>'}<img class="thumb" decoding="async" loading="lazy" data-src="${thumb}" data-fall="${fall}" alt="">` : `<div class="bg skel"></div>`}
+  ${thumb ? `${it.short ? '' : '<div class="bg"></div>'}<img class="thumb" decoding="async" loading="lazy" data-src="${thumb}" data-fall="${fall || fall2}"${fall ? ` data-fall2="${fall2}"` : ''} alt="">` : `<div class="bg skel"></div>`}
   ${metaPoster(it)}
   ${!yt ? '<div class="emb"></div><div class="swc"><button class="pill swc-go" data-act="emb-go" aria-label="فعّل لمس الفيديو">▶ اضغط باش تتحكم في الفيديو</button><span class="swc-hint">اسحب للفيديو الجاي</span></div><div class="swb t" aria-hidden="true"></div><div class="swb b" aria-hidden="true"></div>' : ''}
   ${metaOpen(it)}
@@ -537,12 +566,15 @@ function setVH() { const h = $('#feed').clientHeight || innerHeight; document.do
 addEventListener('resize', () => { setVH(); if (S.active && S.idx >= 0) placeWrap(S.active, S.idx); if (S.tab === 'videos' && S.idx >= 0) $('#feed').scrollTop = S.idx * $('#feed').clientHeight; });
 
 // السلايد النشطة: نحسبوها من السكرول
-let scT = null;
+let scT = null, nearC = -1;
+// v38: loadNear غير كي تتبدل البطاقة (قبل: مع كل حدث سكرول = بحث في الـDOM عشرات المرات في السحبة). وscrollend يشغّل في الحين بلا ما نستناو 90ms
+function settle() { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i >= S.list.length && S.list.length && maxIdx() >= i) { onEndCard(); return; } if (S._end && i < S.list.length) S._end = false; if (i !== S.idx) activate(i); }
 $('#feed').addEventListener('scroll', () => {
-  { const f = $('#feed'); loadNear(Math.round(f.scrollTop / (f.clientHeight || 1))); }
+  { const f = $('#feed'); const c = Math.round(f.scrollTop / (f.clientHeight || 1)); if (c !== nearC) { nearC = c; loadNear(c); } }
   clearTimeout(scT);
-  scT = setTimeout(() => { const f = $('#feed'); const i = Math.round(f.scrollTop / f.clientHeight); if (i >= S.list.length && S.list.length && maxIdx() >= i) { onEndCard(); return; } if (S._end && i < S.list.length) S._end = false; if (i !== S.idx) activate(i); }, 90);
+  scT = setTimeout(settle, 90);
 }, { passive: true });
+$('#feed').addEventListener('scrollend', () => { clearTimeout(scT); settle(); }, { passive: true });
 const slideEl = (i) => $(`#feed .slide[data-i="${i}"]`);
 // v31: الصور كانت تتحمّل غير للبطاقة الحالية ±3. v34: البطاقة الكاملة (hydrate) للحالية −1/+2 برك، البوستر يتحمّل لها، والبقية قشور فارغة
 function loadNear(c) {
@@ -605,8 +637,18 @@ async function getPlayers() {
   if (S.players.length) return S.players;
   if (S._mk) return S._mk;
   S._mk = (async () => {
+    S._pn = 1;
+    S.players = [await mkPlayer(0)];
+    // v34: المشغل الثاني (يحضّر الفيديو الجاي) نصنعوه من بعد، كي يرتاح المتصفح: قبل كانو 2 iframes (~1MB) قبل أول فيديو
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    setTimeout(() => idle(async () => { try { const P2 = await mkPlayer(1); S.players.push(P2); preloadNext(); } catch {} }, { timeout: 4000 }), 2500);
+    return S.players;
+  })();
+  return S._mk;
+}
+async function mkPlayer(n) {
     const YT = await ytApi();
-    const mk = (n) => new Promise((res) => {
+    return new Promise((res) => {
       const wrap = document.createElement('div'); wrap.className = 'pwrap hide'; wrap.innerHTML = `<div id="yt${n}"></div>`; $('#feed').appendChild(wrap);
       const P = { wrap, vid: null, p: null, n };
       P.p = new YT.Player(`yt${n}`, {
@@ -615,13 +657,6 @@ async function getPlayers() {
         events: { onReady: () => res(P), onStateChange: (e) => onState(P, e.data), onApiChange: () => { if (P === S.active) applyCaptions(P); }, onError: (e) => { if (P === S.active) { if ([100, 101, 150].includes(e && e.data)) { const bi = S.list[S.idx]; if (bi && bi.platform === 'youtube') markBad(bi.id); } toast('الفيديو هذا ما يتشغلش هنا، نفوتو للتالي'); setTimeout(() => goTo(S.idx + 1), 1200); } } },
       });
     });
-    S.players = [await mk(0)];
-    // v34: المشغل الثاني (يحضّر الفيديو الجاي) نصنعوه من بعد، كي يرتاح المتصفح: قبل كانو 2 iframes (~1MB) قبل أول فيديو
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
-    setTimeout(() => idle(async () => { try { const P2 = await mk(1); S.players.push(P2); preloadNext(); } catch {} }, { timeout: 4000 }), 2500);
-    return S.players;
-  })();
-  return S._mk;
 }
 function placeWrap(P, i) {
   const el = slideEl(i); if (!el) return;
@@ -636,6 +671,7 @@ async function activate(i) {
   watchEnd(true);
   const prevEl = slideEl(S.idx); if (prevEl) { prevEl.classList.remove('playing', 'paused'); const e = $('.emb', prevEl); if (e) e.innerHTML = ''; }
   const prevI = S.idx; S.idx = i; const it = S.list[i]; const el = slideEl(i); loadNear(i);
+  if (S.resume && it.key !== S.resume.key) { S.resume = null; S.resumeAt = null; } // تحرّك لفيديو آخر: الرجوع كمل
   if (prevI >= 0 && i > prevI + 1 && i - prevI <= 6) for (let j = prevI + 1; j < i; j++) markSeen(S.list[j]); // سحبة سريعة فوّتت بطاقات: فاتو
   clearInterval(S.timers.stats); clearInterval(S.timers.prog);
   if (it.platform !== 'youtube') {
@@ -653,7 +689,8 @@ async function activate(i) {
   S.active = P; placeWrap(P, i); P.wrap.classList.remove('hide');
   if (!S.sound) { try { P.p.mute(); } catch {} showUnmute(el); } else { try { P.p.unMute(); } catch {} }
   try {
-    if (P.vid === it.id) { if (!S._resume) P.p.seekTo(0, true); P.p.playVideo(); } else { P.p.loadVideoById(it.id); P.vid = it.id; }
+    const rs = S.resumeAt && S.resumeAt.key === it.key ? S.resumeAt.t : 0; if (rs) S.resumeAt = null; // v38: رجوع للتطبيق: نكمّلو من نفس الثانية
+    if (P.vid === it.id) { if (rs) P.p.seekTo(rs, true); else if (!S._resume) P.p.seekTo(0, true); P.p.playVideo(); } else { P.p.loadVideoById(rs ? { videoId: it.id, startSeconds: rs } : it.id); P.vid = it.id; P.loads = (P.loads || 0) + 1; }
     P.p.setPlaybackRate(S.rate);
   } catch {}
   watchStart(it);
@@ -661,12 +698,28 @@ async function activate(i) {
   refreshStats(it); S.timers.stats = setInterval(() => refreshStats(it), 60000);
   preloadNext();
 }
+const RECYCLE_N = 18; // مشغل يوتيوب يكبر في الذاكرة مع كل فيديو: بعد 18 فيديو نبدّلو المشغل المخبّي بواحد جديد
+const saveData = () => { try { return !!(navigator.connection && navigator.connection.saveData); } catch { return false; } };
+function recyclePlayer(Q) {
+  if (S._rec || Q === S.active) return; S._rec = true;
+  try { Q.p.destroy(); } catch {} Q.wrap.remove(); S.players = S.players.filter((x) => x !== Q);
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));
+  idle(async () => { try { const P2 = await mkPlayer(++S._pn); S.players.push(P2); } catch {} S._rec = false; preloadNext(); }, { timeout: 3000 });
+}
 function preloadNext() {
   const n = S.list[S.idx + 1];
-  [S.idx + 1, S.idx + 2].forEach((j) => { const x = S.list[j]; if (x && x.platform === 'youtube') { const im = new Image(); im.src = x.short ? `https://i.ytimg.com/vi/${x.id}/oar2.jpg` : `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`; } });
+  [S.idx + 1, S.idx + 2].forEach((j) => { const x = S.list[j]; if (x && x.platform === 'youtube') { const im = new Image(); im.src = posterUrl(x); } });
   if (!n || n.platform !== 'youtube' || !S.players.length || !S.active) return;
+  // v38: السحب السريع ما يحضّرش: نستناو المستعمل يحبس على الكارطة (650ms) باش ما نثقّلوش السحبة بفيديو مخبّي
+  const at = S.idx; clearTimeout(S._preT); S._preT = setTimeout(() => { if (S.idx === at) preloadNow(n); }, 650);
+}
+function preloadNow(n) {
+  if (!S.active || document.hidden) return;
   const Q = S.players.find((x) => x !== S.active);
-  if (Q && Q.vid !== n.id) { try { Q.p.cueVideoById(n.id); Q.vid = n.id; Q.p.mute(); } catch {} }
+  if (Q && (Q.loads || 0) >= RECYCLE_N) { recyclePlayer(Q); return; }
+  // v38: نحضّرو الفيديو الجاي في المشغل المخبّي: نحمّلوه مكتوم (يبدا يخزّن)، وonState يوقفو في الحين. كي يوصل المستعمل يبدا بلا ما يستنى الشبكة
+  // «توفير البيانات» في التيليفون: نحضّرو غير المعلومات (cue) بلا فيديو
+  if (Q && Q.vid !== n.id) { try { Q.p.mute(); if (saveData()) Q.p.cueVideoById(n.id); else Q.p.loadVideoById(n.id); Q.vid = n.id; Q.loads = (Q.loads || 0) + 1; } catch {} }
 }
 function onState(P, st) {
   if (P !== S.active) { if (st === 1) { try { P.p.pauseVideo(); } catch {} } return; }
@@ -761,6 +814,7 @@ document.addEventListener('pointerdown', (e) => { if (!S.sound && !e.target.clas
 // ---------- التصويت ----------
 const allItems = () => [...S.items.videos, ...S.items.news];
 const findItem = (key) => S.list.find((x) => x.key === key) || allItems().find((x) => x.key === key);
+const haptic = () => { try { if (navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(8); } catch {} }; // اهتزاز خفيف (أندرويد)
 function applyVoteUi(key, mv) {
   allItems().concat(S.list).forEach((x) => { if (x.key === key) x.myVote = mv; });
   $$(`[data-key="${CSS.escape(key)}"]`).forEach((root) => {
@@ -773,16 +827,17 @@ async function vote(key, v, reason) {
   const k = voteKey(); if (needKey() && !k) { if (!S.meta.login) toast('التصويت يحتاج الرابط الخاص (المفتاح)'); return false; }
   const send = v !== 'clear' && it.myVote === v && !reason ? 'clear' : v;
   if (!S.srvUp) { // v37: السيرفر راقد: التصويت يبان فورا ويتحفظ في الجهاز، يتبعث كي يفيق
-    qAdd('/api/feedback', { key, vote: send, ...(reason ? { reason } : {}) }); applyVoteUi(key, send === 'clear' ? null : send);
+    qAdd('/api/feedback', { key, vote: send, ...(reason ? { reason } : {}) }); applyVoteUi(key, send === 'clear' ? null : send); haptic();
     if (!reason) toast('تسجل في الجهاز، يتبعث كي يفيق السيرفر');
     return send;
   }
+  const prevVote = it.myVote ?? null; applyVoteUi(key, send === 'clear' ? null : send); haptic(); // v38: اللايك يبان في الحين (تفاؤلي) ويرجع كيما كان إذا فشل
   try {
     await api('/api/feedback', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(needKey() ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key, vote: send, ...(reason ? { reason } : {}) }) });
-    applyVoteUi(key, send === 'clear' ? null : send);
     if (!reason) toast(send === 'like' ? 'مليح، نجيبلك كيفه أكثر' : send === 'dislike' ? 'مفهوم، ما نزيدش نجيبلك كيفه' : 'تنحى التصويت');
     return send;
   } catch (e) {
+    applyVoteUi(key, prevVote);
     if (e.status === 403) { localStorage.removeItem('voteKey'); clearSnap(); S.meta.authed = false; if (S.meta.login) openLogin('الدخول انتهى ولا المفتاح غالط، دخّل كلمة السر.'); else toast('مفتاح التصويت غالط، عاود حل الرابط الخاص'); }
     else if (e.status === 429) toast('بزاف في وقت قصير، استنى شوية');
     else toast('ما تسجلش، عاود');
@@ -1296,7 +1351,7 @@ function openSettings() {
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
     <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، وكي تفتح التطبيق يبان الفيد فورا من الجهاز وهو يفيق في الخلفية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v37</p>`, 'settings');
+    <p class="note">ريلزات v38</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
