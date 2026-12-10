@@ -140,3 +140,17 @@ test('version v37 everywhere', () => {
   assert.ok(app.includes("const APP_V = 'v37'") && app.includes('ريلزات v37') && /const V = 'rilzat-v37'/.test(sw));
   for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=37`) && sw.includes(`/${f}?v=37`), f);
 });
+
+test('issue #47: a vote changed while the queued vote is in flight is not deleted by the flush (removed by entry id, not slice(1))', async () => {
+  const s = sandbox({ key: 'K' }); let release; const gate = new Promise((r) => { release = r; });
+  const orig = s.ctx.fetch; s.ctx.fetch = async (p, o) => { const r = await orig(p, o); await gate; return r; };
+  s.t.qAdd('/api/feedback', { key: 'v1', vote: 'like' }); s.ctx.S.srvUp = true;
+  const f = s.t.qFlush(); await new Promise((r) => setTimeout(r, 20));
+  s.t.qAdd('/api/feedback', { key: 'v1', vote: 'dislike' });
+  release(); await f;
+  assert.deepStrictEqual(s.sent.map((x) => x.b.vote), ['like', 'dislike'], 'the newer vote is sent too, in the same flush'); assert.equal(s.t.qLoad().length, 0);
+});
+test('issue #47: queued entries saved by v37 (no id) are still removed after being sent (no infinite loop)', async () => {
+  const s = sandbox({ key: 'K' }); s.store.set('rilzat:q', JSON.stringify([{ p: '/api/signal', b: { key: 'a', type: 'watch' }, t: Date.now() }, { p: '/api/signal', b: { key: 'b', type: 'watch' }, t: Date.now() }]));
+  s.ctx.S.srvUp = true; await s.t.qFlush(); assert.equal(s.sent.length, 2); assert.equal(s.t.qLoad().length, 0);
+});

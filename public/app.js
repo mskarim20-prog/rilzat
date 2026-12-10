@@ -139,7 +139,7 @@ async function pullSaved() { // دمج: لي في الجهاز وما راهش �
 const Q_KEY = 'rilzat:q', Q_MAX = 200, Q_TTL = 7 * 864e5, Q_PATHS = ['/api/signal', '/api/feedback'];
 function qLoad() { const now = Date.now(); const q = LS.get(Q_KEY, []); return (Array.isArray(q) ? q : []).filter((x) => x && Q_PATHS.includes(x.p) && x.b && typeof x.b === 'object' && now - x.t < Q_TTL); }
 function qSave(q) { if (q.length) LS.set(Q_KEY, q.slice(-Q_MAX)); else { try { localStorage.removeItem(Q_KEY); } catch {} } }
-function qAdd(p, b) { let q = qLoad(); if (p === '/api/feedback') q = q.filter((x) => !(x.p === p && x.b.key === b.key && !x.b.reason && !b.reason)); q.push({ p, b, t: Date.now() }); qSave(q); }
+function qAdd(p, b) { let q = qLoad(); if (p === '/api/feedback') q = q.filter((x) => !(x.p === p && x.b.key === b.key && !x.b.reason && !b.reason)); q.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), p, b, t: Date.now() }); qSave(q); }
 async function qFlush() {
   if (S._qf || !S.srvUp) return; S._qf = true;
   try {
@@ -148,7 +148,8 @@ async function qFlush() {
       const x = q[0]; const need = needKey(); const k = storedKey(); if (need && !k) break;
       let r; try { r = await fetch(x.p, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify(x.b) }); } catch { break; }
       if (r.status === 403 || r.status === 429 || r.status >= 500) break; // دخول منتهي ولا ضغط: نخلّوها للمرة الجاية
-      q = qLoad().slice(1); qSave(q); // مبعوثة (ولا 4xx غالطة): تتنحى
+      // نشيلو العنصر لي تبعث بالذات (بمعرّف id)، ماشي أول عنصر: إذا المستعمل بدّل التصويت وهو يتبعث، الجديد يبقى ويتبعث من بعد
+      const cur = qLoad(); const same = (y) => y.p === x.p && y.t === x.t && JSON.stringify(y.b) === JSON.stringify(x.b); const i = x.id ? cur.findIndex((y) => y.id === x.id) : cur.findIndex(same); if (i >= 0) cur.splice(i, 1); qSave(cur); q = cur;
     }
   } finally { S._qf = false; }
 }
