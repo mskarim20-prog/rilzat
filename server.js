@@ -301,6 +301,7 @@ async function refreshNews() {
 // ---------- API ----------
 const itemKey = (it) => (it.platform ? `${it.platform}:${it.id || it.url}` : `news:${it.url}`);
 const FR = require('./lib/fresh');
+const SEED_VIDEOS = 60, SEED_NEWS = 25; // حجم اللقطة العامة (/seed.json)
 function feed(tab, domain, personal, owner) {
   let items;
   if (tab === 'news') items = applyContentRules(cache.news.map((n) => ({ ...n, kind: 'news', key: itemKey(n) })), 'news').kept;
@@ -651,6 +652,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (u.pathname === '/api/votes') return !canVote ? send(res, 403, { error: 'auth' }) : send(res, 200, Object.fromEntries(feedback.votes.map((v) => [v.key, v.vote])));
     if (u.pathname === '/api/refresh' && req.method === 'POST') { if (!canSettings) return send(res, 403, { error: 'key' }); if (!guard.limit(req, 'refresh', 3, 60e3)) return send(res, 429, { error: 'rate' }); await Promise.all([refreshVideos(), refreshNews()]); return send(res, 200, { ok: true }); }
+    // v37 فتح فوري: لقطة عامة (زائر بلا مفتاح) من الفيد الحالي: ملف ثابت يتحفظ في الجهاز عبر service worker باش يبانو فيديوهات حقيقية حتى كي السيرفر راقد.
+    // عامة برك: نفس /api/feed للزائر (بلا فيديوهات البوت TikTok/IG/FB ولا المفتاح ولا التصويتات ولا المجالات الخاصة)
+    if (u.pathname === '/seed.json') {
+      const videos = feed('videos', null, false, false).slice(0, SEED_VIDEOS).map((x) => ({ ...x, myVote: null }));
+      const news = feed('news', null, false, false).slice(0, SEED_NEWS).map((x) => ({ ...x, myVote: null }));
+      return send(res, 200, { v: 1, at: new Date().toISOString(), meta: { domains: DOMAINS.slice(), store: store.remote ? 'upstash' : 'local', videosAt: cache.videosAt, newsAt: cache.newsAt, liveComments: !!YT_KEY, features: { projects: !!PROJ.enabled }, votesNeedKey: auth.needed(), login: auth.loginEnabled(), authed: false, via: null }, videos, news }, 'application/json; charset=utf-8', { 'cache-control': 'no-cache' });
+    }
     // static
     let p = path.normalize(decodeURIComponent(u.pathname)).replace(/^(\.\.[/\\])+/, '');
     if (p === '/' || p === '\\') p = '/index.html';

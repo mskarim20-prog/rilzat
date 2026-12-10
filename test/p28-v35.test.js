@@ -136,8 +136,8 @@ test('end card: honest, in Darija, only when every unseen video is watched; refr
 
 test('v35 everywhere', () => {
   const sw = rd('sw.js'), html = rd('index.html');
-  assert.ok(app.includes("const APP_V = 'v36'") && app.includes('ريلزات v36') && /const V = 'rilzat-v36'/.test(sw));
-  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=36`) && sw.includes(`/${f}?v=36`), f);
+  assert.ok(app.includes("const APP_V = 'v37'") && app.includes('ريلزات v37') && /const V = 'rilzat-v37'/.test(sw));
+  for (const f of ['app.css', 'app.js', 'waste.js']) assert.ok(html.includes(`/${f}?v=37`) && sw.includes(`/${f}?v=37`), f);
 });
 
 test('issue #44: a seen video stays seen when a later view signal replaces the old one, including rewatch (server VIEW = lib/fresh VIEW)', async () => {

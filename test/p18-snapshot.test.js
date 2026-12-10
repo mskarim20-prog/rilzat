@@ -42,6 +42,6 @@ test('v34 stale-while-revalidate: boot paints the snapshot at once (no wait); th
   assert.ok(/if \(snap\) \{\s*if \(paintSnap\(snap, metaP\)\) \{ clearInterval\(tick\); return refreshAfterSnap\(metaP\)/.test(boot));
   assert.ok(!/Promise\.race/.test(boot), 'no race/wait before painting the saved feed');
   const ps = app.match(/function paintSnap\(snap, metaP\) \{[\s\S]*?\n\}/)[0];
-  assert.ok(/setTimeout\(\(\) => \{ if \(!done\) toast\([^)]*\); \}, SNAP_WAIT_MS\)/.test(ps));
-  assert.ok(/metaP\.then\(\(\) => \{ done = true; \}/.test(ps));
+  assert.ok(/setTimeout\(\(\) => \{ if \(!done\) wakeChip\(true, [^)]*\); \}, SNAP_WAIT_MS\)/.test(ps)); // v37: مؤشر صغير ما يحبسش (بدل toast)
+  assert.ok(/metaP\.then\(\(\) => \{ done = true; wakeChip\(false\); \}/.test(ps));
 });

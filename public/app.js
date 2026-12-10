@@ -1,5 +1,5 @@
 'use strict';
-/* ريلزات v36 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
+/* ريلزات v37 — فيد عمودي كامل الشاشة (vanilla JS، بلا build) */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -54,7 +54,7 @@ async function repairApp() {
 }
 
 // ---------- أدوات ----------
-const APP_V = 'v36';
+const APP_V = 'v37';
 // v32: تنبيه واضح كي يطيح النت ويرجع (الفيد المحفوظ يبقى يخدم)
 window.addEventListener('offline', () => { try { toast('ما كاينش نت. تشوف النسخة المحفوظة'); } catch {} });
 window.addEventListener('online', () => { try { toast('رجع النت ✓'); } catch {} });
@@ -67,7 +67,7 @@ function why(e) {
 }
 async function api(p, opt = {}, ms = 15000) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
-  try { const r = await fetch(p, { ...opt, signal: ctl.signal }); if (!r.ok) { const e = new Error(r.status); e.status = r.status; try { e.body = await r.json(); } catch {} throw e; } return await r.json(); } finally { clearTimeout(t); }
+  try { const r = await fetch(p, { ...opt, signal: ctl.signal }); if (r.ok && p !== '/seed.json' && !S.srvUp) { S.srvUp = true; setTimeout(qFlush, 300); } if (!r.ok) { const e = new Error(r.status); e.status = r.status; try { e.body = await r.json(); } catch {} throw e; } return await r.json(); } finally { clearTimeout(t); }
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2000); }
 const ICON = {
@@ -134,11 +134,31 @@ async function pullSaved() { // دمج: لي في الجهاز وما راهش �
   const local = S.saved.slice(); const items = await savedRemote(local.length ? { op: 'merge', items: local } : null);
   if (Array.isArray(items)) { S.saved = normSaved(items); LS.set('rilzat:saved', S.saved); $$('[data-act="save"]').forEach((b) => { const c = b.closest('[data-key]'); if (c) syncSaved(c.dataset.key); }); }
 }
+// ---------- v37: طابور الإشارات والتصويتات كي السيرفر راقد ----------
+// السيرفر المجاني (Render) يرقد؛ ما نخلّوش المستعمل يستنى. الإشارة/التصويت تتحفظ في الجهاز (سقف 200، 7 أيام) وتتبعث بالترتيب كي يجاوب السيرفر.
+const Q_KEY = 'rilzat:q', Q_MAX = 200, Q_TTL = 7 * 864e5, Q_PATHS = ['/api/signal', '/api/feedback'];
+function qLoad() { const now = Date.now(); const q = LS.get(Q_KEY, []); return (Array.isArray(q) ? q : []).filter((x) => x && Q_PATHS.includes(x.p) && x.b && typeof x.b === 'object' && now - x.t < Q_TTL); }
+function qSave(q) { if (q.length) LS.set(Q_KEY, q.slice(-Q_MAX)); else { try { localStorage.removeItem(Q_KEY); } catch {} } }
+function qAdd(p, b) { let q = qLoad(); if (p === '/api/feedback') q = q.filter((x) => !(x.p === p && x.b.key === b.key && !x.b.reason && !b.reason)); q.push({ p, b, t: Date.now() }); qSave(q); }
+async function qFlush() {
+  if (S._qf || !S.srvUp) return; S._qf = true;
+  try {
+    let q = qLoad();
+    while (q.length) {
+      const x = q[0]; const need = needKey(); const k = storedKey(); if (need && !k) break;
+      let r; try { r = await fetch(x.p, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify(x.b) }); } catch { break; }
+      if (r.status === 403 || r.status === 429 || r.status >= 500) break; // دخول منتهي ولا ضغط: نخلّوها للمرة الجاية
+      q = qLoad().slice(1); qSave(q); // مبعوثة (ولا 4xx غالطة): تتنحى
+    }
+  } finally { S._qf = false; }
+}
+window.addEventListener('online', () => { setTimeout(qFlush, 500); });
 // ---------- الإشارات الضمنية (وقت المشاهدة، تفويت، إكمال، حفظ، مشاركة) ----------
 function signal(type, it, extra = {}) {
   if (!it || it.kind === 'news' || S.sigOff) return;
   const need = needKey(); const k = storedKey();
   if (need && !k) { S.sigDropped = (S.sigDropped || 0) + 1; return; } // بلا دخول ما نبعثوش (نحسبو برك)
+  if (!S.srvUp) { qAdd('/api/signal', { key: it.key, type, ...extra }); return; } // v37: السيرفر راقد: نحفظوها في الجهاز وتتبعث كي يفيق
   S.sigSent = (S.sigSent || 0) + 1;
   fetch('/api/signal', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(need ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key: it.key, type, ...extra }) })
     .then((r) => { if (r.ok) S.sigOk = (S.sigOk || 0) + 1; else if (r.status === 403) { S.sigOff = true; if (S.meta) S.meta.authed = false; } }).catch(() => {});
@@ -224,7 +244,8 @@ document.addEventListener('error', (e) => { const t = e.target; if (t && t.tagNa
 async function boot() {
   const t0 = Date.now(); const msg = $('#splash-msg'), tm = $('#splash-time'), rb = $('#splash-retry');
   rb.classList.add('hidden'); rb.textContent = 'عاود'; S._repair = false; msg.textContent = 'نحضّرو الفيد…';
-  const tick = setInterval(() => { if (S._repair) return; const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { msg.textContent = 'السيرفر قاعد يفيق، ديه 30 حتى 60 ثانية…'; tm.textContent = `${s} ثانية`; } }, 1000);
+  // v37: ما كاينش عد تنازلي ولا «السيرفر يفيق». هذي الشاشة آخر حل (جهاز بلا فيد محفوظ ولا لقطة)؛ العادة الفيد يبان فورا من الجهاز ولا من /seed.json
+  const tick = setInterval(() => { if (S._repair) return; const s = Math.round((Date.now() - t0) / 1000); if (s >= 6) msg.textContent = 'نجيبو لك الفيد، لحظة…'; }, 1000);
   ytApi();
   const snap = loadSnap(); // آخر فيد ناجح محفوظ في الجهاز: كي السيرفر راقد (Render المجاني) نبانو الفيد القديم فورا ونجددو كي يفيق
   const metaP = fetchMeta(t0); metaP.catch(() => {});
@@ -233,6 +254,9 @@ async function boot() {
     if (paintSnap(snap, metaP)) { clearInterval(tick); return refreshAfterSnap(metaP); }
     clearSnap(); S.meta = null; S.items.videos = []; S.items.news = [];
   }
+  // v37: ما كانش فيد محفوظ (أول مرة، ولا تمسح ولا كملتو كلشي): لقطة عامة (/seed.json) من كاش الجهاز، فورا. السيرفر يفيق في الخلفية
+  const seed = await loadSeed();
+  if (seed && paintSnap(seed, metaP)) { clearInterval(tick); return refreshAfterSnap(metaP); }
   const first = await metaP.then((m) => ({ m }), (e) => ({ e }));
   if (first.e) { clearInterval(tick); msg.textContent = 'ما قدرناش نوصلو للسيرفر. شوف الانترنت وعاود.'; tm.textContent = why(first.e) + ' · ' + APP_V; rb.classList.remove('hidden'); return; }
   S.meta = first.m;
@@ -249,10 +273,12 @@ async function boot() {
 $('#splash-retry').addEventListener('click', () => { if (S._repair) { S._repair = false; repairApp(); } else boot(); });
 
 // ---------- فتح فوري من آخر فيد محفوظ (cold start) ----------
-const SNAP_KEY = 'rilzat:snap', SNAP_MAX_AGE = 24 * 3600e3, SNAP_MAX_CHARS = 1.5e6, SNAP_WAIT_MS = 2500;
+const SNAP_KEY = 'rilzat:snap', SNAP_MAX_AGE = 7 * 864e5, SNAP_MAX_CHARS = 1.5e6, SNAP_WAIT_MS = 2500;
 const snapMode = () => (S.meta && S.meta.authed ? 'session' : storedKey() ? 'key' : 'anon');
+const META_KEY = 'rilzat:meta', SEED_MAX_AGE = 30 * 864e5;
 function saveSnap() {
   try {
+    if (S.meta && Array.isArray(S.meta.domains)) localStorage.setItem(META_KEY, JSON.stringify({ mode: snapMode(), meta: S.meta })); // v37: نتفكرو الحالة (دخول/مفتاح) حتى كي ما يبقاش فيد محفوظ
     if (!S.meta || !Array.isArray(S.meta.domains) || !S.items.videos.length) return;
     const vids = S.items.videos.filter((x) => !isSeen(x)); if (!vids.length) { localStorage.removeItem(SNAP_KEY); return; } // v35: المشوفين ما يتحفظوش في الفيد المحفوظ
     const j = JSON.stringify({ ts: Date.now(), mode: snapMode(), meta: S.meta, videos: vids, news: S.items.news });
@@ -275,6 +301,19 @@ async function fetchMeta(t0) {
     catch (e) { if (Date.now() - t0 > 100000) throw e; await new Promise((r) => setTimeout(r, wait)); wait = Math.min(6000, wait * 1.5); }
   }
 }
+// لقطة عامة من السيرفر (service worker يحفظها في الجهاز ويجددها كل ما يفتح التطبيق وهو صاحي). عامة برك: بلا فيديوهات خاصة ولا مفتاح
+async function loadSeed() {
+  let o; try { o = await api('/seed.json', {}, 2500); } catch { return null; }
+  if (!o || typeof o !== 'object' || !o.meta || !Array.isArray(o.meta.domains) || !Array.isArray(o.videos)) return null;
+  const at = Date.parse(o.at); if (!(Date.now() - at < SEED_MAX_AGE)) return null;
+  const videos = o.videos.filter((x) => x && typeof x === 'object' && x.key && x.kind === 'video' && !isSeen(x));
+  if (!videos.length) return null;
+  const news = Array.isArray(o.news) ? o.news.filter((x) => x && x.key) : [];
+  let meta = o.meta; const sv = LS.get(META_KEY, null); // آخر حالة معروفة في الجهاز (دخول بكلمة سر ولا مفتاح) باش التصويت ما يطلبش دخول من جديد
+  if (sv && sv.meta && Array.isArray(sv.meta.domains) && (sv.mode !== 'key' || storedKey())) meta = { ...o.meta, ...sv.meta };
+  return { meta, videos, news, seed: true };
+}
+function wakeChip(on, text) { const c = $('#wake-chip'); if (!c) return; if (text) c.textContent = text; c.classList.toggle('hidden', !on); }
 function paintSnap(snap, metaP) {
   try {
     S.meta = snap.meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
@@ -283,16 +322,19 @@ function paintSnap(snap, metaP) {
     renderAll();
   } catch (e) { return false; }
   $('#splash').classList.add('out'); setTimeout(() => $('#splash').classList.add('hidden'), 400);
-  // التنبيه غير إذا السيرفر ما جاوبش في SNAP_WAIT_MS (راقد في Render المجاني)؛ السيرفر الصاحي ما يزعجش المستعمل
-  let done = false; if (metaP) metaP.then(() => { done = true; }, () => {});
-  setTimeout(() => { if (!done) toast('السيرفر قاعد يفيق، هذا الفيد من آخر مرة. يتجدد وحدو'); }, SNAP_WAIT_MS);
+  // v37: مؤشر صغير ما يحبسش (ماشي شاشة كاملة، ولا عد تنازلي) غير إذا السيرفر ما جاوبش في SNAP_WAIT_MS (راقد في Render المجاني)؛ السيرفر الصاحي ما يزعجش المستعمل
+  let done = false; if (metaP) metaP.then(() => { done = true; wakeChip(false); }, () => { done = true; });
+  setTimeout(() => { if (!done) wakeChip(true, 'يتجدد…'); }, SNAP_WAIT_MS);
   return true;
 }
+// v37: السيرفر ما جاوبش (ولا الفيد ما جاش): نعاودو من بعد 30 ثانية (6 مرات برك)، والمستعمل يتفرج في المحفوظ
+function retryRefresh() { S._rt = (S._rt || 0) + 1; if (S._rt > 6) return; setTimeout(() => { if (!document.hidden) { const p = fetchMeta(Date.now()); p.catch(() => {}); refreshAfterSnap(p); } else retryRefresh(); }, 30000); }
 async function refreshAfterSnap(metaP) {
-  let meta; try { meta = await metaP; } catch { toast('ما قدرناش نوصلو للسيرفر، هذا الفيد القديم'); return; }
+  let meta; try { meta = await metaP; } catch { wakeChip(false); toast('ما قدرناش نوصلو للسيرفر، هذا الفيد القديم'); return retryRefresh(); }
   S.meta = meta; S.meta.domains.forEach(([k, n]) => (DOM_AR[k] = n));
+  await qFlush(); // v37: التصويتات/الإشارات لي تحفظت والسيرفر راقد تتبعث قبل الفيد، باش الفيد الجديد يجي بيها (لايك ما يتمسحش)
   const old = { videos: S.items.videos, news: S.items.news };
-  try { await loadFeeds(Date.now()); } catch { S.items.videos = old.videos; S.items.news = old.news; toast('السيرفر فاق بصح ما جاش الفيد الجديد، هذا القديم'); return; }
+  try { await loadFeeds(Date.now()); } catch { S.items.videos = old.videos; S.items.news = old.news; toast('السيرفر فاق بصح ما جاش الفيد الجديد، هذا القديم'); return retryRefresh(); }
   pullSaved();
   const untouched = S.idx <= 0 && !S.sheet && (!S.watch || S.watch.ms < 2000);
   if (untouched && S.tab === 'videos' && S.idx === 0 && filtered('videos')[0] && S.list[0] && filtered('videos')[0].key === S.list[0].key) { replaceTail(filtered('videos').slice(1)); saveSnap(); return; } // نفس الفيديو الأول: ما نقطعوش التشغيل
@@ -718,18 +760,25 @@ document.addEventListener('pointerdown', (e) => { if (!S.sound && !e.target.clas
 // ---------- التصويت ----------
 const allItems = () => [...S.items.videos, ...S.items.news];
 const findItem = (key) => S.list.find((x) => x.key === key) || allItems().find((x) => x.key === key);
+function applyVoteUi(key, mv) {
+  allItems().concat(S.list).forEach((x) => { if (x.key === key) x.myVote = mv; });
+  $$(`[data-key="${CSS.escape(key)}"]`).forEach((root) => {
+    $$('[data-act="like"]', root).forEach((b) => { b.classList.toggle('on', mv === 'like'); b.setAttribute('aria-pressed', mv === 'like'); });
+    $$('[data-act="dislike"]', root).forEach((b) => { b.classList.toggle('on', mv === 'dislike'); b.setAttribute('aria-pressed', mv === 'dislike'); });
+  });
+}
 async function vote(key, v, reason) {
   const it = findItem(key); if (!it) return false;
   const k = voteKey(); if (needKey() && !k) { if (!S.meta.login) toast('التصويت يحتاج الرابط الخاص (المفتاح)'); return false; }
   const send = v !== 'clear' && it.myVote === v && !reason ? 'clear' : v;
+  if (!S.srvUp) { // v37: السيرفر راقد: التصويت يبان فورا ويتحفظ في الجهاز، يتبعث كي يفيق
+    qAdd('/api/feedback', { key, vote: send, ...(reason ? { reason } : {}) }); applyVoteUi(key, send === 'clear' ? null : send);
+    if (!reason) toast('تسجل في الجهاز، يتبعث كي يفيق السيرفر');
+    return send;
+  }
   try {
     await api('/api/feedback', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(needKey() ? { 'x-vote-key': k } : {}) }, body: JSON.stringify({ key, vote: send, ...(reason ? { reason } : {}) }) });
-    const mv = send === 'clear' ? null : send;
-    allItems().concat(S.list).forEach((x) => { if (x.key === key) x.myVote = mv; });
-    $$(`[data-key="${CSS.escape(key)}"]`).forEach((root) => {
-      $$('[data-act="like"]', root).forEach((b) => { b.classList.toggle('on', mv === 'like'); b.setAttribute('aria-pressed', mv === 'like'); });
-      $$('[data-act="dislike"]', root).forEach((b) => { b.classList.toggle('on', mv === 'dislike'); b.setAttribute('aria-pressed', mv === 'dislike'); });
-    });
+    applyVoteUi(key, send === 'clear' ? null : send);
     if (!reason) toast(send === 'like' ? 'مليح، نجيبلك كيفه أكثر' : send === 'dislike' ? 'مفهوم، ما نزيدش نجيبلك كيفه' : 'تنحى التصويت');
     return send;
   } catch (e) {
@@ -1244,9 +1293,9 @@ function openSettings() {
     <div class="set"><div>💵 التكاليف<small>سقف الصرف والخدمات المستعملة (كلها مجانية دركا)</small></div><button class="btn" data-act="cost">افتح</button></div>
     <div class="set"><div>🧮 المختبر<small>حساب مشروع (التعادل، الاسترداد، السيناريوهات)، مقارنة خيارات، ولوحة تطورك</small></div><button class="btn" data-act="lab">افتح</button></div>
     <div class="set" id="smart-recs"><div>ذكاء التوصيات<small>واش تعلّم التطبيق عليك، الأولويات، الوضعيات، وإعادة الضبط</small></div><button class="btn red" data-act="smart">افتح</button></div>
-    <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، ويفيق في 30 حتى 60 ثانية.</p>
+    <p class="note">الأرقام (مشاهدات، لايكات، تعليقات) من يوتيوب ${S.meta && S.meta.liveComments ? 'مباشرة' : 'عبر RSS، ماشي لحظية'}. التعليقات المباشرة ${S.meta && S.meta.liveComments ? 'خدامة' : 'تحتاج مفتاح YouTube API في السيرفر'}. اضغط مطول على الفيديو = سرعة 2x. السرفر المجاني يرقد بعد 15 دقيقة بلا استعمال، وكي تفتح التطبيق يبان الفيد فورا من الجهاز وهو يفيق في الخلفية.</p>
     ${needKey() ? `<p class="note" role="status">ما راكش داخل: ${+(S.sigDropped || 0)} إشارة (مشاهدة، تفويت، إكمال) ما تسجلتش في هذي الجلسة، والتصويت والحفظ يبقاو في الجهاز برك. ادخل بكلمة السر باش التطبيق يتعلم منك.</p>` : ''}
-    <p class="note">ريلزات v36</p>`, 'settings');
+    <p class="note">ريلزات v37</p>`, 'settings');
 }
 
 // ---------- الأخبار ----------
