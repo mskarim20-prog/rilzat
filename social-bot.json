@@ -699,8 +699,40 @@
     "method": "yt-dlp-url",
     "at": "2026-12-10T07:26:19Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716497186913127700",
+   "url": "https://www.tiktok.com/@hikvision.gulf/video/7716497186913127700",
+   "account": "@hikvision.gulf",
+   "author": "Hikvision.Gulf",
+   "domain": "cam",
+   "title": "Hikvision TalkVu: شوف بوضوح، اسمع بنقاء عند باب بيتك",
+   "why": "Hikvision تروّج لـTalkVu (interphone فيديو لباب الدار، 52 ثانية): منتج تزيدو لباقة «فيلا» تاع Vortech حدا الكاميرات.",
+   "published": "2026-12-07T09:50:06Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-11T07:28:01Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7717593677312331026",
+   "url": "https://www.tiktok.com/@musliminvesting/video/7717593677312331026",
+   "account": "@musliminvesting",
+   "author": "Muhammad Lambat",
+   "domain": "fin",
+   "title": "Investing isn’t a get-rich-quick scheme",
+   "why": "تذكير قصير (50 ثانية) من حساب استثمار إسلامي: الاستثمار ماشي طريق للغنى السريع. قاعدة تحميك من عروض «الربح المضمون».",
+   "published": "2026-12-10T08:45:03Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-11T07:28:01Z"
+   }
   }
  ],
- "updatedAt": "2026-12-10T07:26:19Z",
+ "updatedAt": "2026-12-11T07:28:01Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
