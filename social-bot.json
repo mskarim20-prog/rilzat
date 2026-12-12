@@ -731,8 +731,76 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-11T07:28:01Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7718116952329276692",
+   "url": "https://www.tiktok.com/@alburaqgroup/video/7718116952329276692",
+   "account": "@alburaqgroup",
+   "author": "القبطان في الصين 🇨🇳",
+   "domain": "china",
+   "title": "قبل ما تشتري سيارة من الصين… السعر اللي شفته مو كل القصة",
+   "why": "قبل ما تخلص على سيارة من الصين: تحقق من الموديل وسنة الصنع وأوراق التصدير وواش مسموحلها تدخل للجزائر، ماشي غير السعر لي شفتو في الفيديوهات.",
+   "published": "2026-12-11T18:35:37Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-12T07:24:04Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7717639063045426438",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7717639063045426438",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين I USED TO و I'M USED TO",
+   "why": "غلطة يديروها بزاف: I used to = كنت ندير، I'm used to = والفت. تفرق بيناتهم وتهدر صح مع الموردين والزبائن.",
+   "published": "2026-12-10T11:41:10Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-12T07:24:04Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7718072090422775046",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7718072090422775046",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين Fit و Suit في الإنجليزية",
+   "why": "كلمتين يتخلطو كي توصف سلعة ولا قياس: تعرف وقتاش تقول fit (القياس) ووقتاش suit (يليق)، مفيدة في البيع والشرا.",
+   "published": "2026-12-11T15:41:32Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-12T07:24:04Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgpTIdcpgwM",
+   "url": "https://www.instagram.com/reel/DgpTIdcpgwM/",
+   "account": "@bbcnews",
+   "author": "BBC News",
+   "domain": "eng",
+   "title": "BBC News: القراءة مع الطفل الصغير وكيفاش تحسن الكلام تاعو",
+   "why": "قصة حقيقية بالإنجليزية (BBC): قراءة الكتب مع طفل عمرو عامين حسنت الكلام تاعو. استماع إنجليزي + فكرة تطبقها مع أويس.",
+   "published": "2026-12-07T11:16:08Z",
+   "verified": true,
+   "verified_at": "2026-12-12T07:24:04Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-12T07:24:04Z"
+   }
   }
  ],
- "updatedAt": "2026-12-11T07:28:01Z",
+ "updatedAt": "2026-12-12T07:24:04Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
