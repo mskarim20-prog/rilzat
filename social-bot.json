@@ -799,8 +799,40 @@
     "method": "yt-dlp-url",
     "at": "2026-12-12T07:24:04Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7718398469555146004",
+   "url": "https://www.tiktok.com/@flexdz.ecommerce/video/7718398469555146004",
+   "account": "@flexdz.ecommerce",
+   "author": "Flex eCommerce",
+   "domain": "ecom",
+   "title": "إحصائيات كل عامل من عمال المتجر (معدل التأكيد، معدل التسليم)",
+   "why": "تشوف معدل التأكيد ومعدل التسليم لكل عامل بوحدو: تعرف شكون يأكد الطلبيات مليح وشكون يخليك تخسر في الروتور. (عرض لمنصة Flex، خذ الفكرة: قيس كل عامل.)",
+   "published": "2026-12-12T12:48:03Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-13T07:31:03Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7717413107282283797",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7717413107282283797",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "china",
+   "title": "الجملة في بلفور: قنوات جملة، فورنيسورات، ومنين تجيب السلعة من الصين",
+   "why": "إلياس دراجي في سوق الجملة بلفور (الحراش): كيفاش تلقى الفورنيسور ومنين تجي السلعة من الصين. قبل ما تستورد وحدك، قارن سعر الجملة هنا مع سعر الصين.",
+   "published": "2026-12-09T21:04:21Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-13T07:31:03Z"
+   }
   }
  ],
- "updatedAt": "2026-12-12T07:24:04Z",
+ "updatedAt": "2026-12-13T07:31:03Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
