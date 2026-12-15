@@ -879,8 +879,76 @@
     "method": "yt-dlp-account-listing",
     "at": "2026-12-14T07:17:44Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719079841554812181",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719079841554812181",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "PAIN أم HURT؟ كيف تعبّر عن الألم بالإنجليزية",
+   "why": "كلمتين يغلطو فيهم بزاف: تعلّم الفرق باش تقول للطبيب ولا لزبون واش بيك بالضبط.",
+   "published": "2026-12-14T08:52:07Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-15T07:19:53Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719074530202782997",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719074530202782997",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "كيف تستخدم THOUGH و ALTHOUGH في جملك اليومية",
+   "why": "تزيد بيهم جملة «رغم أنّ» في الإيمايلات للموردين، تولّي إنجليزيتك أطبع.",
+   "published": "2026-12-14T08:31:31Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-15T07:19:53Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7718870625904807188",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7718870625904807188",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين RESIST و PERSIST في الإنجليزية",
+   "why": "كلمتين متشابهين في النطق ومعناهم عكس: احفظهم مع مثال واحد في نصّ ساعة تاع المغرب.",
+   "published": "2026-12-13T19:20:16Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-15T07:19:53Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "Dg712XZMpFc",
+   "url": "https://www.instagram.com/reel/Dg712XZMpFc/",
+   "account": "@jeffherschy",
+   "author": "Jeff Herschy",
+   "domain": "ai",
+   "title": "BRIEF: خمس خطوات باش تعطي تعليمات أحسن للذكاء الاصطناعي",
+   "why": "Background, Role, Instructions, Examples, Format: طبّقها على برومبت ردود زبائن GARDEX وقارن النتيجة.",
+   "published": "2026-12-14T16:07:07Z",
+   "verified": true,
+   "verified_at": "2026-12-15T07:19:53Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-15T07:19:53Z"
+   }
   }
  ],
- "updatedAt": "2026-12-14T07:17:44Z",
+ "updatedAt": "2026-12-15T07:19:53Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
