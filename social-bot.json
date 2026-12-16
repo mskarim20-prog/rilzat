@@ -947,8 +947,76 @@
     "method": "yt-dlp-url",
     "at": "2026-12-15T07:19:53Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719505268706397446",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719505268706397446",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين PRICE و COST في الإنجليزية",
+   "why": "كلمتين على الأسعار والتكاليف: تعلّمهم باش تهدر مع الموردين والزبائن على الثمن بدقة.",
+   "published": "2026-12-15T12:23:00Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-16T07:24:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719447869782068486",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719447869782068486",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين SAVE و EARN في الإنجليزية",
+   "why": "الفرق بين ادخار الدراهم وكسبها: كلمات تنفعك في الحديث على الفلوس والميزانية بالإنجليزية.",
+   "published": "2026-12-15T08:40:16Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-16T07:24:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719609390953090325",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719609390953090325",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين CALL و DIAL في الإنجليزية",
+   "why": "في المكالمات مع الزبائن والموردين، تعرف واش تقول: call person ولا dial number.",
+   "published": "2026-12-15T19:07:03Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-16T07:24:02Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "Dg0GZyGhrqj",
+   "url": "https://www.instagram.com/reel/Dg0GZyGhrqj/",
+   "account": "@p.sabbagh",
+   "author": "Pierre Sabbagh",
+   "domain": "ai",
+   "title": "ChatGPT يقرا الكتب كاملة ويحوّلها لـskill تستعملها ديما",
+   "why": "خطوتين: تثبّت المهارة في Codex وتعطيه كتاب باش يحوّلو لأداة؛ جرّبها على كتاب تجارة باش يراجع قراراتك.",
+   "published": "2026-12-11T15:55:05Z",
+   "verified": true,
+   "verified_at": "2026-12-16T07:24:02Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-16T07:24:02Z"
+   }
   }
  ],
- "updatedAt": "2026-12-15T07:19:53Z",
+ "updatedAt": "2026-12-16T07:24:02Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
