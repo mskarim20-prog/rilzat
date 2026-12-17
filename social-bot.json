@@ -1015,8 +1015,60 @@
     "method": "yt-dlp-url",
     "at": "2026-12-16T07:24:02Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719866197768015125",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719866197768015125",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "كيف تطلب المقاسات والأحجام بالإنجليزية",
+   "why": "عبارات تسقسي بيها على المقاس والحجم كي تشري: تنفعك مع مورد أجنبي ولا في معرض كي تطلب سلعة بمقاس معيّن.",
+   "published": "2026-12-16T11:43:35Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-17T07:18:54Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719859180059872518",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719859180059872518",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "عبارات مهمة للشراء والدفع بالإنجليزية",
+   "why": "كيفاش تسقسي على السعر وتختار وتخلص بالإنجليزية: جمل قصيرة تحفظها في نصّ ساعة الإنجليزية بعد المغرب.",
+   "published": "2026-12-16T11:16:21Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-17T07:18:54Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DhBe0g5xeIi",
+   "url": "https://www.instagram.com/reel/DhBe0g5xeIi/",
+   "account": "@avigrondin",
+   "author": "Avi Grondin 🪬",
+   "domain": "ai",
+   "title": "ChatGPT فتح صفحات الأعمال: كيفاش تطالب بصفحة بزنسك",
+   "why": "خمس خطوات من الوصف: تدخل chatgpt.com/business-hub، تلقى ولا تزيد بزنسك، تثبت بلي تاعك وتكتب وصف 300 حرف؛ جرّبها لـGARDEX وشوف شحال من مرة ChatGPT يذكرها.",
+   "published": "2026-12-16T20:44:40Z",
+   "verified": true,
+   "verified_at": "2026-12-17T07:18:54Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-17T07:18:54Z"
+   }
   }
  ],
- "updatedAt": "2026-12-16T07:24:02Z",
+ "updatedAt": "2026-12-17T07:18:54Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
