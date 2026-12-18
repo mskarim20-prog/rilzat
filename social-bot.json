@@ -1067,8 +1067,96 @@
     "method": "yt-dlp-url",
     "at": "2026-12-17T07:18:54Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720238018522582292",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7720238018522582292",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين SPECIAL و UNIQUE في الإنجليزية",
+   "why": "فيديو قصير يفرّق بين special وunique باش تستعمل الكلمة الصح كي توصف منتج ولا خدمة بالإنجليزية.",
+   "published": "2026-12-17T11:46:27Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-18T07:18:28Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720199463473548564",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7720199463473548564",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين DISCUSS و ARGUE في الإنجليزية",
+   "why": "مفيد لنص ساعة الإنجليزية بعد المغرب: الفرق بين النقاش (discuss) والجدال (argue) في اجتماعات الخدمة.",
+   "published": "2026-12-17T09:16:50Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-18T07:18:28Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7719862073584372993",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7719862073584372993",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "كيف تعبّر عن الاختيار أثناء الشراء بالإنجليزية",
+   "why": "عبارات عملية للمقارنة بين منتجين والتعبير عن اختيارك بالإنجليزية، تنفعك مع الموردين وفي السفر.",
+   "published": "2026-12-16T11:27:35Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-18T07:18:28Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgxwrIkBBw5",
+   "url": "https://www.instagram.com/reel/DgxwrIkBBw5/",
+   "account": "@lucajbattaglia",
+   "author": "Luca Battaglia",
+   "domain": "ai",
+   "title": "كيفاش تشوف واش يقول ChatGPT على البزنس تاعك",
+   "why": "فكرة عملية: جرّب تسقسي ChatGPT على شركتك ومجالك قبل الزبائن باش تعرف كيفاش تبان في نتائج الذكاء الاصطناعي.",
+   "published": "2026-12-10T18:08:32Z",
+   "verified": true,
+   "verified_at": "2026-12-18T07:18:28Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-18T07:18:28Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DgnU7HCMl6O",
+   "url": "https://www.instagram.com/reel/DgnU7HCMl6O/",
+   "account": "@onlinebizplaybook",
+   "author": "onlinebizplaybook",
+   "domain": "ecom",
+   "title": "كيفاش تحسب آخر موعد للشحن في التجارة الإلكترونية",
+   "why": "قاعدة عملية للتجارة الإلكترونية: احسب أيام التحضير قبل موعد شركة التوصيل، وكتب «متوقع» ماشي «مضمون» باش ما يزعفش الزبون.",
+   "published": "2026-12-06T16:52:52Z",
+   "verified": true,
+   "verified_at": "2026-12-18T07:18:28Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-18T07:18:28Z"
+   }
   }
  ],
- "updatedAt": "2026-12-17T07:18:54Z",
+ "updatedAt": "2026-12-18T07:18:28Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
