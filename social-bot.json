@@ -1155,8 +1155,112 @@
     "method": "yt-dlp-url",
     "at": "2026-12-18T07:18:28Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720237121604406548",
+   "url": "https://www.tiktok.com/@alburaqgroup/video/7720237121604406548",
+   "account": "@alburaqgroup",
+   "author": "القبطان في الصين 🇨🇳",
+   "domain": "china",
+   "title": "السوق أم المصنع؟ كيف تختار المصدر الصح للاستيراد من الصين",
+   "why": "يشرحلك متى تشري من السوق ومتى تروح للمصنع مباشرة في الصين باش ما تضيعش فلوسك في الوساطة ولا الكميات الكبيرة.",
+   "published": "2026-12-17T11:42:58Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-19T07:13:33Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7716987008672894228",
+   "url": "https://www.tiktok.com/@flexdz.ecommerce/video/7716987008672894228",
+   "account": "@flexdz.ecommerce",
+   "author": "Flex eCommerce",
+   "domain": "ecom",
+   "title": "إحصائيات المتجر الجديدة في منصة Flex للتجارة الإلكترونية",
+   "why": "تحديث عملي للوحة الإحصائيات في منصة جزائرية للـCOD يساعدك تتابع نسبة التأكيد والتوصيل بأرقام واضحة.",
+   "published": "2026-12-08T17:30:52Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-19T07:13:33Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720192967864028437",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7720192967864028437",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين FINALLY و EVENTUALLY في الإنجليزية",
+   "why": "38 ثانية تفرّق فيها بين كلمتين يتخلطو بزاف في الهدرة والإيميلات بالنجليزية مع أمثلة بسيطة.",
+   "published": "2026-12-17T08:51:37Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-19T07:13:33Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720189208169696532",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7720189208169696532",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين ESPECIALLY و SPECIALLY في الإنجليزية",
+   "why": "قاعدة سريعة في أقل من دقيقة باش تستعمل كل كلمة في بلاصتها الصحيحة في المحادثات.",
+   "published": "2026-12-17T08:37:02Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-19T07:13:33Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "2670645926691027",
+   "url": "https://www.facebook.com/reel/2670645926691027",
+   "account": "Astra Explains",
+   "author": "Astra Explains",
+   "domain": "ai",
+   "title": "GPT-6.3 Astra: النموذج الجديد بفهم الصوت والفيديو",
+   "why": "ملخص في دقيقة على قدرات نموذج OpenAI الجديد في فهم الصوت والفيديو والبرمجة وكيفاش يفيدك في أتمتة الشغل.",
+   "published": "2026-12-12T22:00:38Z",
+   "verified": true,
+   "verified_at": "2026-12-19T07:13:33Z",
+   "duration": 64.05,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-19T07:13:33Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "4716291721923728",
+   "url": "https://www.facebook.com/reel/4716291721923728",
+   "account": "Brian Hanson",
+   "author": "Brian Hanson",
+   "domain": "ai",
+   "title": "ميزة Skydive في ChatGPT للتحكم في الحاسوب بالصوت",
+   "why": "يوريلك كيفاش تقدر تعطي أوامر صوتية للذكاء الاصطناعي ينفذها مباشرة على الكمبيوتر ويوفّر وقت المهام اليومية.",
+   "published": "2026-12-15T01:25:04Z",
+   "verified": true,
+   "verified_at": "2026-12-19T07:13:33Z",
+   "duration": 114.733,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-19T07:13:33Z"
+   }
   }
  ],
- "updatedAt": "2026-12-18T07:18:28Z",
+ "updatedAt": "2026-12-19T07:13:33Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
