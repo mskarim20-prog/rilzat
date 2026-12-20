@@ -1259,8 +1259,60 @@
     "method": "yt-dlp-url",
     "at": "2026-12-19T07:13:33Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720996980406717697",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7720996980406717697",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين SHOCKED و SURPRISED في الإنجليزية",
+   "why": "28 ثانية تفرّق فيها بين كلمتين يتخلطو بزاف باش توصف مشاعرك بدقة وتهدر بالنجليزية بطريقة طبيعية.",
+   "published": "2026-12-19T12:51:36Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-20T07:21:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720195574120582401",
+   "url": "https://www.tiktok.com/@hikvision.gulf/video/7720195574120582401",
+   "account": "@hikvision.gulf",
+   "author": "Hikvision.Gulf",
+   "domain": "cam",
+   "title": "تحديد أعطال الشبكة صار أسهل وأسرع مع Hikvision LinkVu",
+   "why": "ميزة AR Port تخليك تصوّر السويتش بالتلفون وتشوف حالة المنافذ ووين العطل؛ توفّر وقت التقنيين تاع GARDEX في التركيب والصيانة.",
+   "published": "2026-12-17T09:01:44Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-20T07:21:02Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "30741579505444979",
+   "url": "https://www.facebook.com/reel/30741579505444979",
+   "account": "Juan Renderos",
+   "author": "Juan Renderos",
+   "domain": "ai",
+   "title": "Let Codex work for hours — turn on Persistent mode",
+   "why": "يشرح في 29 ثانية كيفاش تشغّل Persistent mode في Codex باش الذكاء الاصطناعي يخدم ساعات على مهمة طويلة وحدو، مع خطوات التفعيل.",
+   "published": "2026-12-14T18:26:07Z",
+   "verified": true,
+   "verified_at": "2026-12-20T07:21:02Z",
+   "duration": 29.28,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-20T07:21:02Z"
+   }
   }
  ],
- "updatedAt": "2026-12-19T07:13:33Z",
+ "updatedAt": "2026-12-20T07:21:02Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
