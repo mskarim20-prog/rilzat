@@ -1311,8 +1311,92 @@
     "method": "yt-dlp-url",
     "at": "2026-12-20T07:21:02Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721473878844919060",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7721473878844919060",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "ecom",
+   "title": "Destockage: وين تبيع سلعتك الراكدة ووين تلقى سلعة بسعر الجملة",
+   "why": "يشرح فكرة الديستوكاج في الجزائر: كيفاش تفرّغ ستوك راكد ولا تلقى سلعة بأقل من سعر الجملة وتراقب الهامش.",
+   "published": "2026-12-20T19:42:13Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-22T07:19:04Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721675748565617940",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7721675748565617940",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين PROBLEM و TROUBLE في الإنجليزية",
+   "why": "فرق عملي بين كلمتين تستعملهم بزاف مع الموردين والعملاء باش تهدر إنجليزية واضحة بلا خلط.",
+   "published": "2026-12-21T08:45:34Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-22T07:19:04Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721445787590282516",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7721445787590282516",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين SUGGEST و RECOMMEND في الإنجليزية",
+   "why": "يعطيك كيفاش تقترح وتنصح بالإنجليزية في مفاوضات الشراء ولا الإيميلات التجارية.",
+   "published": "2026-12-20T17:53:12Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-22T07:19:04Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721066485237517620",
+   "url": "https://www.tiktok.com/@almasrfie/video/7721066485237517620",
+   "account": "@almasrfie",
+   "author": "Almasrfie المصرفي (محمد رجب )",
+   "domain": "money",
+   "title": "الذهب في 2027.. توقعات بنوك العالم بين 3250 و5500 دولار",
+   "why": "ملخص لتوقعات البنوك العالمية لسعر الذهب في 2027 كمرجع لحفظ قيمة راس المال (تعلم برك، ماشي نصيحة شراء).",
+   "published": "2026-12-19T17:21:19Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-22T07:19:04Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "Dgrr8hBBsz-",
+   "url": "https://www.instagram.com/reel/Dgrr8hBBsz-/",
+   "account": "@nshift.official",
+   "author": "nshift.official",
+   "domain": "ecom",
+   "title": "تقرير nShift لاتجاهات التوصيل والتجارة الإلكترونية 2027",
+   "why": "يلخّص تحولات الشحن في 2027: دمج شركات التوصيل، رسوم الطرود الصغيرة، وكيفاش مساعدي AI يقراو شروط الشحن.",
+   "published": "2026-12-08T09:31:11Z",
+   "verified": true,
+   "verified_at": "2026-12-22T07:19:04Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-22T07:19:04Z"
+   }
   }
  ],
- "updatedAt": "2026-12-20T07:21:02Z",
+ "updatedAt": "2026-12-22T07:19:04Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
