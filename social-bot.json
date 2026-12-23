@@ -1395,8 +1395,112 @@
     "method": "yt-dlp-url",
     "at": "2026-12-22T07:19:04Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7722174764202102036",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7722174764202102036",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "ecom",
+   "title": "Dir Network: لقاءات التجار الإلكترونيين في الجزائر",
+   "why": "يعرّفك بشبكة لقاءات التجار الإلكترونيين في الجزائر، مفيد باش تبني علاقات مع ناس الميدان وتبادل تجارب الـCOD والتسويق.",
+   "published": "2026-12-22T17:02:00Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-23T07:17:16Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721792685429771541",
+   "url": "https://www.tiktok.com/@ilyesderradji/video/7721792685429771541",
+   "account": "@ilyesderradji",
+   "author": "Ilyes Derradji",
+   "domain": "ecom",
+   "title": "CODpromo: أكواد تخفيض لأدوات التجارة الإلكترونية في الجزائر",
+   "why": "أداة جزائرية تجمع أكواد تخفيض لأدوات التجارة الإلكترونية، تنقّصلك مصاريف الاشتراكات في المشاريع الرقمية.",
+   "published": "2026-12-21T16:19:21Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-23T07:17:16Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7720661291295149313",
+   "url": "https://www.tiktok.com/@musliminvesting/video/7720661291295149313",
+   "account": "@musliminvesting",
+   "author": "Muhammad Lambat",
+   "domain": "fin",
+   "title": "الصدقة والزكاة كأفضل استثمار طويل المدى للمسلم",
+   "why": "تذكير عملي بلي البركة في المال وتنمية الثروة الحلال تبدا بالزكاة والصدقة قبل أي أصل آخر.",
+   "published": "2026-12-18T15:08:57Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-23T07:17:16Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721852995205352705",
+   "url": "https://www.tiktok.com/@almasrfie/video/7721852995205352705",
+   "account": "@almasrfie",
+   "author": "Almasrfie المصرفي (محمد رجب )",
+   "domain": "money",
+   "title": "الذهب يهبط والبورصة تطلع: كيفاش تقرا حركة السوق",
+   "why": "يشرح العلاقة بين تراجع الذهب وصعود الأسهم باش تفهم كيفاش تتحرك السيولة بين الأصول (تعليمي برك، ماشي توصية).",
+   "published": "2026-12-21T20:13:23Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-23T07:17:16Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "Dg-1iyARtLD",
+   "url": "https://www.instagram.com/reel/Dg-1iyARtLD/",
+   "account": "@quickaitip",
+   "author": "QuickAiTip",
+   "domain": "ai",
+   "title": "شارك إجابات الذكاء الاصطناعي مع فريقك بلا سكرينشوت",
+   "why": "طريقة عملية باش تخدم أنت وفريقك في مساحة عمل مشتركة على أدوات الـAI بلا ما تضيع الوقت في الصور المتفرقة.",
+   "published": "2026-12-15T20:00:06Z",
+   "verified": true,
+   "verified_at": "2026-12-23T07:17:16Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-23T07:17:16Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "29780884011551314",
+   "url": "https://www.facebook.com/reel/29780884011551314",
+   "account": "BBC Learning English",
+   "author": "BBC Learning English",
+   "domain": "eng",
+   "title": "BBC Learning English: كيفاش تهدر على إيجابيات وسلبيات الصيف",
+   "why": "دقيقة استماع ونطق طبيعي من BBC باش تقوّي الإنجليزية اليومية وتتعلم تعبيرات حقيقية بلا قواعد مملة.",
+   "published": "2026-12-09T11:04:35Z",
+   "verified": true,
+   "verified_at": "2026-12-23T07:17:16Z",
+   "duration": 54.125,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-23T07:17:16Z"
+   }
   }
  ],
- "updatedAt": "2026-12-22T07:19:04Z",
+ "updatedAt": "2026-12-23T07:17:16Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
