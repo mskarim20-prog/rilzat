@@ -1499,8 +1499,148 @@
     "method": "yt-dlp-url",
     "at": "2026-12-23T07:17:16Z"
    }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7722533204804160776",
+   "url": "https://www.tiktok.com/@dahua_mena/video/7722533204804160776",
+   "account": "@dahua_mena",
+   "author": "Dahua mena",
+   "domain": "cam",
+   "title": "Dahua: ضغط فيديو أذكى لتوفير مساحة التخزين",
+   "why": "يفيدك في Vortech باش تشرح للزبائن كيفاش يربحو مساحة ديسك بلا ما يضيعو جودة الصورة.",
+   "published": "2026-12-23T16:12:56Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7722504821466467591",
+   "url": "https://www.tiktok.com/@dahua_mena/video/7722504821466467591",
+   "account": "@dahua_mena",
+   "author": "Dahua mena",
+   "domain": "cam",
+   "title": "Dahua: البحث الذكي عن سترة السلامة في تسجيلات المستودع",
+   "why": "مثال عملي تقدر تبيع بيه كاميرات AI للشركات والمخازن في الجزائر: بحث بالثواني بدل ساعات.",
+   "published": "2026-12-23T14:22:48Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721337093087186197",
+   "url": "https://www.tiktok.com/@hikvision.gulf/video/7721337093087186197",
+   "account": "@hikvision.gulf",
+   "author": "Hikvision.Gulf",
+   "domain": "cam",
+   "title": "Hikvision LinkVu: قياس تغطية الواي فاي قبل تركيب الـAccess Point",
+   "why": "أداة عملية لفريق التركيب تاعك باش تحطو نقاط الويفي في البلاصة الصح من أول مرة بلا تخمين.",
+   "published": "2026-12-20T10:51:25Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7721754762290793749",
+   "url": "https://www.tiktok.com/@alburaqgroup/video/7721754762290793749",
+   "account": "@alburaqgroup",
+   "author": "القبطان في الصين 🇨🇳",
+   "domain": "china",
+   "title": "نصيحة مهمة قبل حجز تذكرة سفر للصين في جانفي",
+   "why": "ينبهك لتوقيت المصانع والسفر للصين في بداية العام باش ما تضيعش رحلة ولا طلبية.",
+   "published": "2026-12-21T13:52:11Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "tiktok",
+   "id": "7722102528346770694",
+   "url": "https://www.tiktok.com/@algeriaenglish.academy/video/7722102528346770694",
+   "account": "@algeriaenglish.academy",
+   "author": "Algeria English Academy",
+   "domain": "eng",
+   "title": "الفرق بين INTO و ONTO في الإنجليزية",
+   "why": "دقيقة وحدة تصفّي لك فرق شائع في الإنجليزية اليومية بلا دروس قواعد مملة.",
+   "published": "2026-12-22T12:21:42Z",
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-account-listing",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "instagram",
+   "id": "DhEU1qkxw-P",
+   "url": "https://www.instagram.com/reel/DhEU1qkxw-P/",
+   "account": "@romualdangbele",
+   "author": "Paul Angbele",
+   "domain": "china",
+   "title": "4 أصناف للاستيراد من الصين في 2027 ومواقع الموردين (1688 وYiwugo)",
+   "why": "يذكّرك بأربع منصات موردين وبخطوة أساسية: اطلب عينات واحسب الشحن والجمارك قبل الطلب الكبير.",
+   "published": "2026-12-17T23:10:15Z",
+   "verified": true,
+   "verified_at": "2026-12-24T07:22:02Z",
+   "duration": null,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "1474860131427342",
+   "url": "https://www.facebook.com/reel/1474860131427342",
+   "account": "Willy Schmidt",
+   "author": "Willy Schmidt",
+   "domain": "ai",
+   "title": "خطة أول 30 يوم لإدخال الذكاء الاصطناعي في البزنس تاعك",
+   "why": "خطة أسبوع بأسبوع عملية تقدر تطبقها في تسيير Vortech بلا تشتيت ولا تعقيد.",
+   "published": "2026-12-15T01:30:45Z",
+   "verified": true,
+   "verified_at": "2026-12-24T07:22:02Z",
+   "duration": 129.345,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-24T07:22:02Z"
+   }
+  },
+  {
+   "platform": "facebook",
+   "id": "1198188195978822",
+   "url": "https://www.facebook.com/reel/1198188195978822",
+   "account": "BBC Learning English",
+   "author": "BBC Learning English",
+   "domain": "eng",
+   "title": "BBC Real Easy English: مفردات التنظيم في الحياة اليومية",
+   "why": "استماع قصير بإنجليزية واضحة وبسيطة، مناسب لنصف ساعة الإنجليزية اليومية تاعك.",
+   "published": "2026-12-15T10:30:01Z",
+   "verified": true,
+   "verified_at": "2026-12-24T07:22:02Z",
+   "duration": 52.5,
+   "older": false,
+   "verified_by": "bot",
+   "check": {
+    "method": "yt-dlp-url",
+    "at": "2026-12-24T07:22:02Z"
+   }
   }
  ],
- "updatedAt": "2026-12-23T07:17:16Z",
+ "updatedAt": "2026-12-24T07:22:02Z",
  "_readme": "فيديوهات عامة اختارها بوت ريلزات الفايدة وتحقق منها (yt-dlp account listing). التطبيق يعاود يتحقق من الشكل والقواعد. ما تزيدش يدويا روابط ما تحققتش منها."
 }
